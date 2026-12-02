@@ -216,7 +216,7 @@ accelerate 1.4.0, peft 0.10.0, numpy 1.26.4, ml_collections, wandb, and for OCR 
 paddleocr 2.9.1 and python-Levenshtein. Install each repository's requirements as its README describes.
 
 **2. Reward models.** OCR, PickScore and CLIPScore run inside the training processes. HPSv3 needs its own
-environment and runs as a service (one per GPU; see [`docs/rewards.md`](docs/rewards.md)):
+environment and runs as a service, one per GPU, on GPUs besides the training ones (see [`rewards/`](rewards/README.md)):
 
 ```bash
 python -m venv .venv-hpsv3 && .venv-hpsv3/bin/pip install hpsv3 matplotlib tensorboard
@@ -433,7 +433,9 @@ harmony/
   advantage.py              Harmony, Harmony-λ and the baselines: one class, selected by a config (numpy only)
   presets.py                the configurations of the paper
   hpsv3_client.py           HPSv3 reward for the training scripts (client of rewards/hpsv3_server.py)
-rewards/hpsv3_server.py     HPSv3 as an HTTP service, in its own environment
+rewards/
+  README.md                 every reward: what to run, its units, and the two fixes to the official reward code
+  hpsv3_server.py           HPSv3 as an HTTP service, in its own environment
 t2i/
   setup.sh                  clone DiffusionNFT and Flow-GRPO at fixed commits and apply the patches
   diffusionnft.patch        DiffusionNFT: advantage, HPSv3 reward, thread-safe OCR, CLIPScore / 30
@@ -454,7 +456,6 @@ llm/
   run_safe.sh               one run
   eval_safe.py              evaluation: responses, score models, GPT-4o judge, the table of Tab. 4
   judge_prompts.py          SACPO's judge prompts
-docs/rewards.md             the reward models, their units, and the two fixes to the official reward code
 tests/                      unit-free, symmetric, Pareto dominance, Harmony-λ, the verl plugin
 ```
 

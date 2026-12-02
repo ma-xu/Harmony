@@ -1,6 +1,6 @@
 """The configurations used in the paper: plain dicts of MultiRewardAdvantage fields (see advantage.DEFAULTS).
 
-Reward units (see docs/rewards.md): ocr in [0, 1], pickscore = logit / 26, clipscore = logit / 30, hpsv3 = raw mu.
+Reward units (see rewards/README.md): ocr in [0, 1], pickscore = logit / 26, clipscore = logit / 30, hpsv3 = raw mu.
 Harmony is unit-free; only the weighted sum and CorrGRPO depend on these units and on `scales`.
 """
 

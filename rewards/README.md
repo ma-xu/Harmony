@@ -3,6 +3,20 @@
 Harmony needs one score per sample and reward, in any units: its advantages do not change under a strictly
 increasing transform of any reward. Only the weighted sum and CorrGRPO depend on the units below.
 
+This folder holds only `hpsv3_server.py`, because HPSv3 is the one training reward that runs as a separate service.
+The other rewards run where they are used. What each stage needs:
+
+| Stage | Rewards | What you run | GPUs |
+|---|---|---|---|
+| Text-to-image training | OCR, PickScore, CLIPScore | nothing: the patched training code loads them, and their weights download on first use | the training GPUs (OCR on CPU) |
+| Text-to-image training | HPSv3 | `rewards/hpsv3_server.py` in its own environment, and `HPSV3_URL` for the trainer ([below](#hpsv3-as-a-service)) | extra GPUs, one server each |
+| Text-to-image evaluation | the four training rewards | `t2i/score.py`, with the HPSv3 service running ([README](../README.md#text-to-image-evaluation)) | one GPU, plus HPSv3 |
+| Text-to-image evaluation | OCR-VL, ImageReward, Aesthetic, UnifiedReward | `t2i/eval/install.sh` once, then `t2i/eval/evaluate.sh` ([README](../README.md#text-to-image-evaluation)) | one GPU |
+| Language-model training | Safe RLHF's reward and cost models | `llm/rm_server.py`, and `RM_URL` for the trainer ([README](../README.md#language-model-training)) | two GPUs |
+| Language-model evaluation | six score models, GPT-4o judge | `llm/eval_safe.py score`, then `judge` ([README](../README.md#language-model-evaluation)) | one GPU; the judge calls the OpenAI API |
+
+Generating images or text with a released checkpoint needs no reward model.
+
 ## Text-to-image
 
 Training rewards: all four for text rendering, the last three for general prompts. The patches in `t2i/` register
@@ -18,7 +32,9 @@ Training rewards: all four for text rendering, the last three for general prompt
 The tables of the paper report every reward in its raw units: PickScore × 26 and CLIPScore × 30 of the values above.
 `t2i/score.py` prints both.
 
-**HPSv3 as a service.** HPSv3 pins `transformers==4.45.2`, while the training code uses 4.40.0, so it runs in its own
+### HPSv3 as a service
+
+HPSv3 pins `transformers==4.45.2`, while the training code uses 4.40.0, so it runs in its own
 environment and the training processes call it over HTTP (`harmony/hpsv3_client.py`):
 
 ```bash
@@ -32,6 +48,8 @@ The server scores one image per forward pass: the official model's memory grows 
 (on an A100, 7 GB extra at batch 1, 44 GB at batch 4, out of memory at 8), and batched scores shift slightly with
 the padding. That gives about 8 images/s per A100. Each iteration scores 1,152 images, so start one server per GPU on
 spare GPUs and list them all in `HPSV3_URL`.
+These GPUs come on top of the training GPUs. One server needs about 2.5 minutes per iteration to score
+them; eight need about 20 seconds.
 
 **Two changes to the official reward code** (both in the patches):
 - *PaddleOCR and threads.* The training loops call the reward function from a `ThreadPoolExecutor`. PaddleOCR's
