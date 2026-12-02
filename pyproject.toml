@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "harmony-rl"
+version = "0.1.0"
+description = "Harmony: weight-free multi-reward advantages for group-based reinforcement learning"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+t2i = ["requests", "pillow"]   # the HPSv3 client used by the text-to-image training patches
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["harmony"]

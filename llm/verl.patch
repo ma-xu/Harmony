@@ -1,0 +1,26 @@
+--- a/verl/trainer/ppo/ray_trainer.py
++++ b/verl/trainer/ppo/ray_trainer.py
+@@ -259,8 +259,9 @@
+             adv_kwargs["index"] = data.non_tensor_batch["uid"]
+         if "reward_baselines" in data.batch:  # optional
+             adv_kwargs["reward_baselines"] = data.batch["reward_baselines"]
+-        # GDPO-style estimators need raw data for per-dimension reward extraction.
+-        if adv_estimator in (
++        # GDPO-style estimators need raw data for per-dimension reward extraction; so do estimators registered
++        # from outside verl with `needs_batch = True` (Harmony: llm/verl_plugin.py).
++        if getattr(adv_estimator_fn, "needs_batch", False) or adv_estimator in (
+             AdvantageEstimator.GDPO,
+             AdvantageEstimator.GDPO_COVARIANCE_COEFFICIENT,
+             AdvantageEstimator.GRPO_COVARIANCE_COEFFICIENT,
+--- a/verl/experimental/agent_loop/agent_loop.py
++++ b/verl/experimental/agent_loop/agent_loop.py
+@@ -559,7 +559,8 @@
+             temperature=config.temperature,
+             top_p=config.top_p,
+             top_k=config.top_k,
+-            repetition_penalty=1.0,
++            # Safe RLHF's recipe: rollout.repetition_penalty for training rollouts only
++            repetition_penalty=1.0 if validate else config.repetition_penalty,
+             logprobs=config.calculate_log_probs,
+         )
+ 

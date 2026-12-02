@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+# created by the README commands
+third_party/
+data/
+models/
+renders/
+envs/
+.venv-hpsv3/
+evals/
+exports/
+checkpoints/
+logs/
+outputs/
+wandb/

@@ -1,0 +1,117 @@
+--- a/scripts/train_nft_sd3.py
++++ b/scripts/train_nft_sd3.py
+@@ -529,6 +529,13 @@
+     reward_fn = getattr(flow_grpo.rewards, "multi_score")(device, config.reward_fn)  # Pass device
+     eval_reward_fn = getattr(flow_grpo.rewards, "multi_score")(device, config.reward_fn)  # Pass device
+ 
++    # Harmony and the multi-reward baselines (harmony/advantage.py), in place of the per-prompt stat tracker
++    mr = None
++    if "multireward" in config:
++        from harmony import MultiRewardAdvantage
++
++        mr = MultiRewardAdvantage(config.multireward.to_dict(), rewards=list(config.multireward.rewards))
++
+     # --- Resume from checkpoint ---
+     first_epoch = 0
+     global_step = 0
+@@ -586,6 +593,7 @@
+         # SAMPLING
+         pipeline.transformer.eval()
+         samples_data_list = []
++        epoch_prompts = []  # raw prompts in sampling order: they define the groups
+ 
+         for i in tqdm(
+             range(config.sample.num_batches_per_epoch),
+@@ -598,6 +606,7 @@
+                 train_sampler.set_epoch(epoch * config.sample.num_batches_per_epoch + i)
+ 
+             prompts, prompt_metadata = next(train_iter)
++            epoch_prompts.extend(prompts)
+ 
+             prompt_embeds, pooled_prompt_embeds = compute_text_embeddings(
+                 prompts, text_encoders, tokenizers, max_sequence_length=128, device=device
+@@ -741,7 +750,16 @@
+                 step=global_step,
+             )
+ 
+-        if config.per_prompt_stat_tracking:
++        if mr is not None:
++            # raw prompts of every rank, rank-major like gather_tensor_to_all
++            parts = [None] * world_size
++            dist.all_gather_object(parts, epoch_prompts)
++            prompts_all = [p for part in parts for p in part]
++            advantages, mr_info = mr(prompts_all, gathered_rewards_dict)
++            advantages = np.repeat(advantages[:, None], num_train_timesteps, axis=1)
++            if is_main_process(rank):
++                wandb.log(mr_info, step=global_step)
++        elif config.per_prompt_stat_tracking:
+             prompt_ids_all = gather_tensor_to_all(collated_samples["prompt_ids"], world_size)
+             prompts_all_decoded = pipeline.tokenizer.batch_decode(
+                 prompt_ids_all.cpu().numpy(), skip_special_tokens=True
+--- a/flow_grpo/rewards.py
++++ b/flow_grpo/rewards.py
+@@ -253,6 +253,13 @@
+     return _fn
+ 
+ 
++def hpsv3_score(device):
++    # Harmony: HPSv3 runs as a service in its own environment (rewards/hpsv3_server.py)
++    from harmony.hpsv3_client import hpsv3_score as _hpsv3_score
++
++    return _hpsv3_score(device)
++
++
+ def multi_score(device, score_dict):
+     score_functions = {
+         "ocr": ocr_score,
+@@ -264,6 +271,7 @@
+         "geneval": geneval_score,
+         "clipscore": clip_score,
+         "hpsv2": hpsv2_score,
++        "hpsv3": hpsv3_score,
+     }
+     score_fns = {}
+     for score_name, weight in score_dict.items():
+--- a/flow_grpo/ocr.py
++++ b/flow_grpo/ocr.py
+@@ -4,6 +4,11 @@
+ from Levenshtein import distance
+ from typing import List, Union
+ from PIL import Image
++import threading
++
++# The training loops score batches in a thread pool. PaddleOCR's predictor is not thread-safe: concurrent calls
++# fail, and the except below would silently turn them into reward 0. Serialize the call; scores are unchanged.
++_OCR_LOCK = threading.Lock()
+ 
+ 
+ class OcrScorer:
+@@ -35,7 +40,8 @@
+ 
+             try:
+                 # OCR recognition
+-                result = self.ocr.ocr(img, cls=False)
++                with _OCR_LOCK:
++                    result = self.ocr.ocr(img, cls=False)
+                 # Extract recognized text (handle possible multi-line results)
+                 recognized_text = (
+                     "".join([res[1][0] if res[1][1] > 0 else "" for res in result[0]]) if result[0] else ""
+--- a/flow_grpo/clip_scorer.py
++++ b/flow_grpo/clip_scorer.py
+@@ -47,13 +47,14 @@
+         return pixels
+ 
+     @torch.no_grad()
++    # Harmony: logits / 30 as in Flow-GRPO (the scale of the weighted-sum baseline), instead of / 100
+     def __call__(self, pixels, prompts, return_img_embedding=False):
+         texts = self.processor(text=prompts, padding="max_length", truncation=True, return_tensors="pt").to(self.device)
+         pixels = self._process(pixels).to(self.device)
+         outputs = self.model(pixel_values=pixels, **texts)
+         if return_img_embedding:
+-            return outputs.logits_per_image.diagonal() / 100, outputs.image_embeds
+-        return outputs.logits_per_image.diagonal() / 100
++            return outputs.logits_per_image.diagonal() / 30, outputs.image_embeds
++        return outputs.logits_per_image.diagonal() / 30
+ 
+ 
+ def main():

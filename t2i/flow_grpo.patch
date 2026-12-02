@@ -1,0 +1,107 @@
+--- a/scripts/train_sd3_fast.py
++++ b/scripts/train_sd3_fast.py
+@@ -480,6 +480,13 @@
+     reward_fn = getattr(flow_grpo.rewards, 'multi_score')(accelerator.device, config.reward_fn)
+     eval_reward_fn = getattr(flow_grpo.rewards, 'multi_score')(accelerator.device, config.reward_fn)
+ 
++    # Harmony and the multi-reward baselines (harmony/advantage.py), in place of the per-prompt stat tracker
++    mr = None
++    if "multireward" in config:
++        from harmony import MultiRewardAdvantage
++
++        mr = MultiRewardAdvantage(config.multireward.to_dict(), rewards=list(config.multireward.rewards))
++
+     if config.prompt_fn == "general_ocr":
+         train_dataset = TextPromptDataset(config.dataset, 'train')
+         test_dataset = TextPromptDataset(config.dataset, 'test')
+@@ -610,11 +617,14 @@
+             eval(pipeline, test_dataloader, text_encoders, tokenizers, config, accelerator, global_step, eval_reward_fn, executor, autocast, num_train_timesteps, ema, transformer_trainable_parameters)
+         if epoch % config.save_freq == 0 and epoch > 0 and accelerator.is_main_process:
+             save_ckpt(config.save_dir, transformer, global_step, accelerator, ema, transformer_trainable_parameters, config)
++        if mr is not None and epoch >= config.num_epochs:  # stop after the evaluation at the last iteration
++            break
+ 
+         #################### SAMPLING ####################
+         pipeline.transformer.eval()
+         samples = []
+         prompts = []
++        epoch_prompts = []  # raw prompts in sampling order: they define the groups
+         for i in tqdm(
+             range(config.sample.num_batches_per_epoch),
+             desc=f"Epoch {epoch}: sampling",
+@@ -623,6 +633,7 @@
+         ):
+             train_sampler.set_epoch(epoch * config.sample.num_batches_per_epoch + i)
+             prompts, prompt_metadata = next(train_iter)
++            epoch_prompts.extend(prompts)
+ 
+             prompt_embeds, pooled_prompt_embeds = compute_text_embeddings(
+                 prompts, 
+@@ -762,7 +773,18 @@
+             )
+ 
+         # per-prompt mean/std tracking
+-        if config.per_prompt_stat_tracking:
++        if mr is not None:
++            # raw prompts of every process, in the order of accelerator.gather
++            parts = [epoch_prompts]
++            if accelerator.num_processes > 1:
++                parts = [None] * accelerator.num_processes
++                torch.distributed.all_gather_object(parts, epoch_prompts)
++            prompts_all = [p for part in parts for p in part]
++            advantages, mr_info = mr(prompts_all, gathered_rewards)
++            advantages = np.repeat(advantages[:, None], num_train_timesteps, axis=1)
++            if accelerator.is_main_process:
++                wandb.log(mr_info, step=global_step)
++        elif config.per_prompt_stat_tracking:
+             # gather the prompts across processes
+             prompt_ids = accelerator.gather(samples["prompt_ids"]).cpu().numpy()
+             prompts = pipeline.tokenizer.batch_decode(
+--- a/flow_grpo/rewards.py
++++ b/flow_grpo/rewards.py
+@@ -407,6 +407,13 @@
+     
+     return _fn
+ 
++def hpsv3_score(device):
++    # Harmony: HPSv3 runs as a service in its own environment (rewards/hpsv3_server.py)
++    from harmony.hpsv3_client import hpsv3_score as _hpsv3_score
++
++    return _hpsv3_score(device)
++
++
+ def multi_score(device, score_dict):
+     score_functions = {
+         "deqa": deqa_score_remote,
+@@ -421,6 +428,7 @@
+         "geneval": geneval_score,
+         "clipscore": clip_score,
+         "image_similarity": image_similarity_score,
++        "hpsv3": hpsv3_score,
+     }
+     score_fns={}
+     for score_name, weight in score_dict.items():
+--- a/flow_grpo/ocr.py
++++ b/flow_grpo/ocr.py
+@@ -4,6 +4,11 @@
+ from Levenshtein import distance
+ from typing import List, Union, Tuple
+ from PIL import Image
++import threading
++
++# The training loops score batches in a thread pool. PaddleOCR's predictor is not thread-safe: concurrent calls
++# fail, and the except below would silently turn them into reward 0. Serialize the call; scores are unchanged.
++_OCR_LOCK = threading.Lock()
+ 
+ class OcrScorer:
+     def __init__(self, use_gpu: bool = False):
+@@ -39,7 +44,8 @@
+             
+             try:
+                 # OCR recognition
+-                result = self.ocr.ocr(img, cls=False)
++                with _OCR_LOCK:
++                    result = self.ocr.ocr(img, cls=False)
+                 # Extract recognized text (handle possible multi-line results)
+                 recognized_text = ''.join([res[1][0] if res[1][1] > 0 else '' for res in result[0]]) if result[0] else ''
+                 
