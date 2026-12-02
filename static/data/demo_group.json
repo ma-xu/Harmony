@@ -1,0 +1,48 @@
+{
+ "source": "runs/group_dumps_v1_20261030/gmi100: training rollouts of text rendering x DiffusionNFT, iteration 100; six of the 24 images of one prompt (no ties in the PickScore x CLIPScore product); PickScore and CLIPScore in table units (x26, x30)",
+ "prompt": "A retro pixelated video game screen with vibrant, nostalgic colors, displaying the message \"Level Up Unlocked\" in bold, glowing text, surrounded by celebratory animations and sound effects.",
+ "rewards": [
+  "OCR",
+  "PickScore",
+  "HPSv3",
+  "CLIPScore"
+ ],
+ "scores": [
+  [
+   0.6667,
+   22.289,
+   15.385,
+   35.796
+  ],
+  [
+   0.0,
+   22.566,
+   15.232,
+   35.481
+  ],
+  [
+   0.4,
+   22.416,
+   15.33,
+   36.755
+  ],
+  [
+   1.0,
+   22.668,
+   15.366,
+   33.604
+  ],
+  [
+   1.0,
+   22.508,
+   15.124,
+   35.951
+  ],
+  [
+   0.8667,
+   22.414,
+   15.796,
+   38.179
+  ]
+ ]
+}

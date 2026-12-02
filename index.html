@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Harmony without Uniformity</title>
+<meta name="description" content="Harmony: a weight-free multi-reward advantage for group-based RL. Rank each reward in the group, multiply the percentiles, map the order to normal scores.">
+<meta name="color-scheme" content="light dark">
+
+<!-- ===================== PAGE CONFIG: edit this block only =====================
+     venue:  text of the venue badge above the title, e.g. "CVPR 2027"; "" hides it.
+     links:  URL of each button; "" shows the button as "coming soon".
+     bibtex: citation key, year, and arXiv id used in the BibTeX block.            -->
+<script>
+window.PAGE_CONFIG = {
+  venue: "",
+  links: {
+    paper: "",      // PDF of the paper
+    arxiv: "",      // https://arxiv.org/abs/ARXIV_ID
+    code: "https://github.com/ma-xu/Harmony",
+    models: "https://huggingface.co/ma-xu/Harmony-SD3.5M"
+  },
+  bibtex: { key: "ma2026harmony", year: "2026", arxiv: "" }
+};
+</script>
+<!-- ============================================================================ -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;650;700;750&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="static/css/style.css">
+<script>try { const t = localStorage.getItem('harmony-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+
+<nav class="nav" aria-label="Sections">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Harmony, back to top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".35"/><rect x="2.5" y="9" width="12.5" height="12.5" rx="2" fill="#009E73"/><circle cx="15" cy="9" r="2.6" fill="#009E73" stroke="var(--bg)" stroke-width="1.4"/></svg>
+      <span>Harmony</span>
+    </a>
+    <div class="links" id="navlinks">
+      <a href="#overview">Overview</a>
+      <a href="#motivation">Motivation</a>
+      <a href="#method">Method</a>
+      <a href="#demo">Demo</a>
+      <a href="#lambda">Harmony-λ</a>
+      <a href="#results">Results</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#llm">LLMs</a>
+      <a href="#code">Code</a>
+      <a href="#bibtex">BibTeX</a>
+    </div>
+    <button class="iconbtn" id="theme" type="button" aria-label="Switch light or dark theme" title="Light / dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+    </button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="venue" id="venue" hidden></div>
+    <h1>Harmony without Uniformity</h1>
+    <div class="sub">Towards Weight-Free Multi-Reward Reinforcement Learning</div>
+    <div class="slogan">Rewards can harmonize without uniformity.</div>
+
+    <div class="authors" id="authors">
+      <a href="https://ma-xu.github.io/">Xu Ma<sup>1,2</sup></a><span class="sep">·</span>
+      <a href="https://bespontaneous.github.io/homepage">Yitian Zhang<sup>2</sup></a><span class="sep">·</span>
+      <a href="https://xiaohangzhan.github.io/">Xiaohang Zhan<sup>1</sup></a><span class="sep">·</span>
+      <a href="http://yilinwang.org/">Yilin Wang<sup>1</sup></a><span class="sep">·</span>
+      <a href="https://scholar.google.com/citations?user=PGtHUI0AAAAJ">Ding Liu<sup>1</sup></a><span class="sep">·</span>
+      <a href="https://yzhouas.github.io">Yuqian Zhou<sup>1</sup></a><span class="sep">·</span>
+      <a href="https://difanliu.github.io/">Difan Liu<sup>1</sup></a><span class="sep">·</span>
+      <a href="https://yiqunmei.net">Yiqun Mei<sup>1</sup></a><span class="sep">·</span>
+      <a href="https://scholar.google.com/citations?user=ZrqIM3AAAAAJ">Zihan Wang<sup>3</sup></a><span class="sep">·</span>
+      <span class="a">Songtao Xu<sup>3</sup></span><span class="sep">·</span>
+      <a href="https://www1.ece.neu.edu/~yunfu/">Yun Fu<sup>2</sup></a>
+    </div>
+    <div class="affils"><span><sup>1</sup> Adobe</span><span><sup>2</sup> Northeastern University</span><span><sup>3</sup> Abaka AI</span></div>
+
+    <div class="buttons" id="buttons"></div>
+
+    <figure class="teaser" style="margin-inline:0">
+      <div class="frame">
+        <video id="teaser" muted loop playsinline preload="metadata" poster="static/video/teaser.jpg" aria-label="Sampling with SD3.5-M and with Harmony, side by side">
+          <source data-src="static/video/teaser.mp4" type="video/mp4">
+        </video>
+        <span class="lbl l">SD3.5-M, CFG 4.5</span>
+        <span class="lbl r">+ Harmony</span>
+        <span class="step" id="teaser-step">step 0 / 40</span>
+      </div>
+      <div class="cap">
+        <div class="prompt" id="teaser-prompt"></div>
+        <div class="dots" id="teaser-dots"></div>
+      </div>
+      <figcaption class="figcap">Same prompt, same initial noise. Each frame is the model's estimate of the final image at one of the 40 sampling steps. Left: SD3.5-M before RL at its default guidance 4.5. Right: SD3.5-M after RL with Harmony (DiffusionNFT, no guidance). Test prompts chosen by eye; random draws are in the <a href="#gallery">gallery</a>.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band" id="overview">
+  <div class="wrap">
+    <div class="tldr">
+      <div class="k">TL;DR</div>
+      <p>Multi-reward RL usually adds the rewards up with weights, which turns every reward into the same currency. <b>Harmony</b> needs no weights. Within the group of samples of one prompt, it ranks each reward, multiplies the percentiles into the region of reward space that a sample dominates, and turns that order into symmetric advantages. It replaces only the advantage step of a group-based RL algorithm.</p>
+    </div>
+    <div class="hl">
+      <div class="c">
+        <svg class="ic" id="hl1" viewBox="0 0 300 86" aria-hidden="true"></svg>
+        <h3>Rewards resist uniformity</h3>
+        <p>A weighted sum fixes an exchange rate between rewards. But OCR accuracy and aesthetics measure unrelated things, rewards come in different units, and some are closely entangled. Scale normalization cannot fully align them.</p>
+      </div>
+      <div class="c">
+        <svg class="ic" id="hl2" viewBox="0 0 300 86" aria-hidden="true"></svg>
+        <h3>Harmony is not a trade</h3>
+        <p>A sum lets one reward pay for another, so an unbalanced image can score as high as a balanced one. With DiffusionNFT, CorrGRPO w/ norm. reaches the highest OCR (<span class="num">0.942</span>) but trails GDPO in PickScore (<span class="num">22.64</span> vs. <span class="num">23.75</span>).</p>
+      </div>
+      <div class="c">
+        <svg class="ic" id="hl3" viewBox="0 0 300 86" aria-hidden="true"></svg>
+        <h3>Uniformity breaks harmony</h3>
+        <p>Added in raw units, the easy reward runs ahead and the others stall. Under the weighted sum and CorrGRPO w/ norm., the weakest training reward stops at <span class="num">0.72</span> and <span class="num">0.67</span> of the best level. Harmony lifts it to <span class="num">0.93</span>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="abstract">
+  <div class="wrap">
+    <div class="sec-head"><h2>Abstract</h2></div>
+    <div class="abstract">
+      <p>Rewards can harmonize without uniformity.</p>
+      <p>Multi-reward Reinforcement Learning (RL) has become an essential post-training stage for frontier models. A common assumption behind current methods is that rewards can be exchanged through weights, converting a multi-reward learning problem into a single-reward one by a weighted summation of (normalized) rewards. While simple, we challenge such an assumption behind. First, rewards resist uniformity, as their entanglement complicates optimal weighting. Second, harmony is not a trade, demanding simultaneous improvement across all rewards. Third, uniformity breaks harmony, as it allows easily optimized rewards to dominate.</p>
+      <p>In this work, we propose a weight-free multi-reward RL method, Harmony. Rather than combining rewards into scalar, Harmony judges each sample by the region of reward space it dominates, and trains the policy to enlarge this dominance volume. The rewards are never made uniform, yet they move in harmony. Requiring no weights, Harmony is bounded by the weakest reward, dynamically emphasizing the rewards on which each sample ranks lowest among its peers in each iteration. Furthermore, we empower Harmony with a Lagrangian constraint without hand-set weights to meet real-world scenarios that have detailed reward requirements, such as OCR in image generation.</p>
+      <p>Experiments across various text-to-image tasks and RL algorithms demonstrate that Harmony outperforms strong baselines and can steer a reward toward a specified target when required. Experiments on language models further show its generalization ability.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="motivation">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Motivation</div>
+      <h2>Every method learns the easy reward first</h2>
+      <p class="lede">What separates the methods is whether the lagging reward catches up. Each curve is a reward's test-set progress, (v − v<sub>base</sub>) / (v<sub>best</sub> − v<sub>base</sub>): 0 is SD3.5-M before RL, 1 the best final level of any method in the setting, scored every 20 iterations.</p>
+    </div>
+    <div class="two wide-l">
+      <div class="panel">
+        <div class="ctrls">
+          <div class="seg" id="dyn-block" role="tablist" aria-label="Setting"></div>
+        </div>
+        <div class="ctrls">
+          <div class="seg" id="dyn-view" aria-label="View"></div>
+          <div class="play" id="dyn-play"></div>
+        </div>
+        <div class="legend" id="dyn-legend"></div>
+        <div class="chart" id="dyn-chart" style="height:340px"></div>
+      </div>
+      <div>
+        <div class="callout"><b>HPSv3 comes first for everyone.</b> On text rendering with DiffusionNFT, every method reaches 84–89% of its final HPSv3 gain by iteration 20, but only 59–66% of its OCR gain.</div>
+        <div class="callout"><b>The lagging reward decides.</b> The weighted sum and CorrGRPO w/ norm. leave the weakest training reward at 0.72 and 0.67 of the best level. Harmony lifts it to 0.93, and GDPO also avoids the stall.</div>
+        <div class="callout grey">With Flow-GRPO-Fast, Harmony lifts its weakest reward to 0.87 and 0.96 of the best level on the two tasks, while the weighted sum and CorrGRPO w/ norm. leave PickScore at 0.74 or below.</div>
+        <figure class="figure" style="margin:16px 0 0">
+          <img src="static/img/correlations.webp" alt="Spearman correlation matrices between reward models for several prompt sets and models" loading="lazy" width="1200" height="513">
+        </figure>
+        <p class="figcap">Rewards resist uniformity: Spearman ρ between rewards over 4,000 prompts × 8 samples, for several prompt sets and models. Correlations vary widely across reward pairs.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="method">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Method</div>
+      <h2>Rank, multiply, then map to normal scores</h2>
+      <p class="lede">For a prompt, the policy samples a group of G outputs, and K reward models score each output x<sub>i</sub> in their own units. Harmony turns the K scores into one advantage in three steps. Each step meets one requirement.</p>
+    </div>
+    <figure class="figure" style="margin:0">
+      <img src="static/img/method.webp" alt="Overview of Harmony: a group of six rollouts is scored by four rewards; Harmony ranks each reward, multiplies the percentiles into a dominated volume, and maps its rank to normal scores used as advantages." width="1388" height="1110" loading="lazy" style="max-width:860px;margin:0 auto">
+    </figure>
+    <p class="figcap" style="text-align:center">K rewards score a group of G samples (six real rollouts shown). Harmony ranks each reward within the group, multiplies the percentiles into a dominated volume (two of the K axes shown), and maps its rank to normal scores, which any group-based RL algorithm uses as advantages. An optional Lagrangian constraint raises the exponent of a reward with a target.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <h3>In-group percentiles</h3>
+        <div class="prop">Unit-free</div>
+        <div class="eq">\[u_{ik}=\tfrac{1}{G}\textstyle\sum_{j\in g}\big(\mathbf{1}[r_{jk}\lt r_{ik}]+\tfrac12\mathbf{1}[r_{jk}=r_{ik}]\big)\]</div>
+        <svg class="mini" id="st1" viewBox="0 0 320 120" aria-hidden="true"></svg>
+        <p>Rewards differ in magnitude, and their order within a group is more reliable than the raw scores. Each score becomes its in-group percentile, so the advantages stay the same under any strictly increasing transform of a reward. Like GRPO's normalization, the in-group comparison removes prompt difficulty without an external reference.</p>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <h3>Product of percentiles</h3>
+        <div class="prop">Weak-aware</div>
+        <div class="eq">\[S_i=\sum_{k=1}^{K}\log u_{ik}=\log\prod_{k=1}^{K}u_{ik}\]</div>
+        <svg class="mini" id="st2" viewBox="0 0 320 120" aria-hidden="true"></svg>
+        <p>In rank space \([0,1]^K\), \(\prod_k u_{ik}\) is the volume that \(x_i\) dominates, and for independent rewards the chance that it beats a random group member on every reward. Since \(\partial S_i/\partial u_{ik}=1/u_{ik}\), a gain on a weaker reward counts more: \(0.5\times0.5=0.25\), but \(0.9\times0.1=0.09\).</p>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <h3>Normal scores</h3>
+        <div class="prop">Symmetric advantages</div>
+        <div class="eq">\[R_i=\mathcal{N}_g(S_i)=\Phi^{-1}\big((m_i-\tfrac12)/G\big)\]</div>
+        <svg class="mini" id="st3" viewBox="0 0 320 120" aria-hidden="true"></svg>
+        <p>The logarithm is steep near 0 and flat near 1, so raw \(S_i\) is skewed: 4.3% of text-rendering samples get advantages below −2 and none above +2. Harmony keeps the order of \(S_i\) (rank \(m_i\), ties averaged) and replaces its values with normal scores. Without ties, every group gets the same G values, within ±2.04 for G = 24.</p>
+      </div>
+    </div>
+    <div class="eqline">\[A_i=\dfrac{R_i-\mu^g(R)}{\sigma^{\mathcal{B}}(\tilde R)}\]</div>
+    <p class="figcap" style="text-align:center">The normal scores enter the usual group centring and batch std. Harmony takes K + 1 sorts of G numbers per group and needs no weights, hyper-parameters, or reference samples.</p>
+
+    <h3 style="margin-top:42px">How the multi-reward rules compare</h3>
+    <div class="panel flat" style="margin-top:14px"><div class="scroll"><table class="t" id="props"></table></div></div>
+    <p class="tnote">\(w_k\): weight; \(\sigma^g_k\), \(\rho^g\): in-group std and correlation; \(\mathcal{P}_g\): in-group Pareto front; \(u_{ik}\): in-group percentile; \(\mathcal{N}_g\): in-group rank to normal score. Unit-free: unchanged under any increasing transform of a reward. Weak-aware: a reward that ranks low counts more. Symmetric: the m-th best and m-th worst get advantages of equal size and opposite sign.</p>
+
+    <h3 style="margin-top:42px" id="explainer-h">One group, step by step</h3>
+    <p class="muted small" style="margin-top:6px">Six real rollouts of one prompt from training (text rendering, DiffusionNFT, iteration 100), drawn on two of the four rewards, PickScore and CLIPScore. Press play, or pick a step.</p>
+    <div class="explainer" id="explainer">
+      <div class="ctrls" style="margin-top:10px"><div class="play" id="exp-play"></div></div>
+      <div class="stage"><canvas id="exp-canvas" aria-label="Animation of Harmony on one group of six samples"></canvas></div>
+      <div class="chapters" id="exp-ch"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="demo">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Interactive demo</div>
+      <h2>Change the scores, then change the units</h2>
+      <p class="lede">Each row is one sample of a group, each column a reward in its own units. Drag a point or type a score, and three rules recompute the advantages: the weighted sum, GDPO, and Harmony. Then give one reward new units. The same preference in new units moves the linear rules; Harmony's advantages stay exactly the same.</p>
+    </div>
+    <div class="ctrls">
+      <label class="inl">Preset
+        <select id="d-preset">
+          <option value="real">Real group (6 rollouts, iteration 100)</option>
+          <option value="lop">Balanced vs. lopsided</option>
+          <option value="skew">Skewed OCR (many successes)</option>
+          <option value="rand">Random</option>
+        </select>
+      </label>
+      <label class="inl">G <select id="d-G"></select></label>
+      <label class="inl">K <select id="d-K"><option>2</option><option>3</option><option selected>4</option></select></label>
+      <button class="btn" id="d-rand" type="button" style="height:38px">Shuffle scores</button>
+      <button class="btn" id="d-reset" type="button" style="height:38px">Reset</button>
+    </div>
+    <div class="ctrls">
+      <label class="inl">New units for
+        <select id="d-tr-k"></select>
+      </label>
+      <div class="seg" id="d-tr" aria-label="Transform"></div>
+    </div>
+    <div class="demo">
+      <div class="panel">
+        <div class="ph"><h4>Scores</h4><span class="muted" id="d-units-note">as the trainer sees them</span></div>
+        <div class="scroll"><table class="t scores" id="d-scores"></table></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h4>Rank space</h4>
+          <span class="muted"><select id="d-ax" aria-label="Axes of the rank-space view" style="min-height:32px;padding:4px 6px"></select></span></div>
+        <svg class="rspace" id="d-rank" role="img" aria-label="Rank space: each sample's percentiles on two rewards and the rectangle it dominates"></svg>
+        <p class="muted small" style="margin:6px 0 0">Drag a point to change its two scores. The shaded box is the region it dominates on these two rewards; Harmony uses the product over all K.</p>
+      </div>
+      <div class="panel">
+        <div class="ph"><h4>Advantages</h4><span class="muted">dashed: before the change of units</span></div>
+        <div class="legend" id="d-legend"></div>
+        <div class="adv" id="d-adv"></div>
+        <div class="delta" id="d-delta"></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h4>Harmony, worked out</h4><span class="muted">m: rank of \(\prod_k u_{ik}\); A: its normal score, centred and scaled</span></div>
+        <div class="scroll"><table class="t wk" id="d-work"></table></div>
+        <div class="checks" id="d-checks">Checking the JS port against harmony/advantage.py…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="lambda">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Harmony-λ</div>
+      <h2>When a reward has a requirement, set a target</h2>
+      <p class="lede">Some uses need one reward above a level, for example legible text. The weight that reaches a given OCR depends on the algorithm and on the other rewards, so it is hard to set by hand. Harmony-λ takes the target itself. A multiplier λ grows while the target is missed and shrinks once it is met.</p>
+    </div>
+    <div class="two">
+      <div>
+        <div class="eqline" style="margin-top:0">\[\max_\theta J(\theta)\ \ \text{s.t.}\ \ \mathbb{E}_{\pi_\theta}[r_k]\ge b_k,\ k\in\mathcal{C}\]</div>
+        <div class="eqline">\[R_i=\mathcal{N}_g\Big(\sum_{k=1}^{K}(1+\lambda_k)\log u_{ik}\Big)\]</div>
+        <div class="eqline">\[\lambda_k\leftarrow\operatorname{clip}\Big(\lambda_k+\eta\,\dfrac{b_k-\bar r_k}{\bar\sigma_k},\ 0,\ \lambda_{\max}\Big)\]</div>
+        <p style="margin-top:14px">The order stays ordinal: \(1+\lambda_k\) is the bargaining power of reward \(k\), and \(\lambda_k=0\) gives back Harmony. One projected dual step per iteration moves \(\lambda_k\) by the gap between the running mean \(\bar r_k\) and the target \(b_k\), in units of the in-group std. Because the values are still normal scores, the target changes the order of the samples, not the size of their advantages.</p>
+        <div class="callout">With target 0.92 and cap 4, λ ends at <b>3.67</b> with DiffusionNFT, whose rollouts hover around the target, and falls to <b>0.35</b> with Flow-GRPO-Fast once the target is met.</div>
+        <div class="callout grey">With DiffusionNFT and cap 2, the run of the main table, λ stays at its cap on 456 of 499 iterations: there the cap, not the target, sets the power. With a smaller step η = 0.01 or 0.02, λ never reaches the cap, and OCR ends at 0.900 and 0.907, against 0.900 with η = 0.3.</div>
+      </div>
+      <div class="panel">
+        <div class="ctrls"><select id="lam-run" aria-label="Run"></select><div class="play" id="lam-play"></div></div>
+        <div class="legend" id="lam-legend"></div>
+        <div class="chart" id="lam-chart" style="height:380px"></div>
+        <p class="figcap">Training rollouts, every iteration: the multiplier λ (top) and the running mean of rollout OCR (bottom) with the target 0.92.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:44px">Targets or weights</h3>
+    <div class="two wide-r" style="margin-top:14px">
+      <div>
+        <p>Tuning weights only moves a baseline along its own trade-off. With DiffusionNFT, tuning the weighted sum raises OCR from 0.903 to 0.937, while the other three training rewards fall from 0.86 to 0.77 of the best progress.</p>
+        <p>A target gives Harmony a better curve. With DiffusionNFT, Harmony-λ reaches OCR 0.916, above the weighted sum's 0.903, and keeps more of the other rewards (0.92 vs. 0.86). With Flow-GRPO-Fast, target 0.95 reaches 0.927, above CorrGRPO w/ norm. (0.923), at a much smaller cost (0.92 vs. 0.85).</p>
+        <p class="muted small">All 12 target and cap settings tested raise OCR over Harmony.</p>
+      </div>
+      <div class="panel">
+        <div class="ctrls"><div class="seg" id="fr-block"></div></div>
+        <div class="legend" id="fr-legend"></div>
+        <div class="chart" id="fr-chart" style="height:360px"></div>
+        <p class="figcap">Iterations 420–500. x: test OCR; y: mean progress of PickScore, HPSv3 and CLIPScore. Arrows go from equal to tuned weights. The green line joins Harmony and Harmony-λ with target 0.92 as the cap grows from 1 to 4; hollow circles: target 0.95.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="results">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Text-to-image results</div>
+      <h2>Best mean rank in all four settings, with no weights</h2>
+      <p class="lede">SD3.5-M post-trained with LoRA by DiffusionNFT and Flow-GRPO-Fast, 500 iterations of 48 prompts × 24 images. Text rendering trains on OCR, PickScore, HPSv3 and CLIPScore; general prompts on PickScore, HPSv3 and CLIPScore. Five held-out rewards check that the gains carry over. Scores are means of the last five evaluations; each method is trained once (seed 42).</p>
+    </div>
+    <div class="two wide-l">
+      <div>
+        <h4>Mean rank over all nine rewards</h4>
+        <p class="muted small" style="margin:4px 0 10px">Averaged over the last five evaluations; lower is better. NFT: DiffusionNFT; FGF: Flow-GRPO-Fast.</p>
+        <div class="panel flat"><div class="scroll"><table class="t" id="rank-table"></table></div></div>
+      </div>
+      <div class="callouts rank-callouts" style="grid-template-columns:minmax(0,1fr)">
+        <div class="callout">Harmony ranks first in every setting over the last five evaluations, and first or second at the last one.</div>
+        <div class="callout">On text rendering with DiffusionNFT, Harmony has the highest PickScore, HPSv3, CLIPScore, ImageReward, and both UnifiedReward scores. The weighted sum and CorrGRPO w/ norm. reach higher OCR but fall behind on the other rewards.</div>
+        <div class="callout grey">On general prompts with DiffusionNFT, Harmony's advantage is scaled by 0.35 to match the step size of the training recipe; GDPO ranks first there at the last evaluation alone.</div>
+      </div>
+    </div>
+    <h4 style="margin-top:36px">All scores</h4>
+    <div class="tabs" id="main-tabs" style="margin-top:8px"></div>
+    <div class="panel flat"><div class="scroll"><table class="t sticky" id="main-table"></table></div></div>
+    <p class="tnote">Best in bold, second underlined, as in the paper. Training rewards first, then held-out: OCR-VL (a stricter text reader), ImageReward, Aesthetic V2.5, UnifiedReward and its alignment score. Rank: mean rank over all nine rewards at the last evaluation and over the last five.</p>
+
+    <h3 style="margin-top:44px">Is the gain real?</h3>
+    <div class="callouts">
+      <div class="callout"><b>GPT-4.1 as judge.</b> With both image orders, Harmony is preferred over GDPO on 58.6% of prompts and over the weighted sum on 71.8%. It beats the weighted sum in all four settings (61.8%–75.3%).</div>
+      <div class="callout"><b>Not an HPSv3 artifact.</b> After resizing and JPEG compression, Harmony still beats GDPO on HPSv3 in three of the four settings (z = 6 to 13 across prompts).</div>
+      <div class="callout"><b>Prompt by prompt.</b> With the same prompts and initial noise, Harmony's images dominate the baselines' on more prompts than the reverse, in all four settings.</div>
+    </div>
+
+    <h3 style="margin-top:44px">Why it lifts the weakest reward</h3>
+    <div class="two" style="margin-top:14px">
+      <div class="panel">
+        <div class="legend" id="wa-legend"></div>
+        <div class="chart" id="wa-chart" style="height:300px"></div>
+        <p class="figcap">Training samples whose mean in-group percentile is in [0.45, 0.55] (2,071 samples, 8 rollout batches), binned by their lowest percentile: mean advantage per bin.</p>
+      </div>
+      <div>
+        <p>Take samples that are equally good on average, and ask how much their advantage depends on their weakest reward. Across the weakest-percentile range, Harmony's advantage changes by <b>0.97</b> (−0.58 to +0.39), about twice GDPO's 0.47 and three times the weighted sum's 0.31. A sum of percentiles, with the same normal scores, changes by only 0.15.</p>
+        <div class="callout">Linear rules use the same exchange rate for every sample. The product sets it by rank: a sample's weakest reward counts most.</div>
+        <h4 style="margin-top:22px">Ablation, text rendering with DiffusionNFT</h4>
+        <div class="panel flat" style="margin-top:10px"><div class="scroll"><table class="t" id="abl-table"></table></div></div>
+        <p class="tnote">Rank: mean rank over all nine rewards among the rows of the full ablation; four rewards shown. Raw \(S_i\) gives much larger negative than positive advantages (−2.59 vs. +1.35), and its KL to the reference rises from 0.095 to 0.257.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:44px">Same preference, new units</h3>
+    <div class="two" style="margin-top:14px;align-items:center">
+      <p style="margin:0">Replace PickScore by exp(PickScore) on text rendering with Flow-GRPO-Fast. The order of every pair of images is unchanged, so Harmony's advantages are the same bit for bit. The linear rules follow the new units toward PickScore and give up OCR, HPSv3 and CLIPScore.</p>
+      <div class="callout" style="margin:0">For a linear rule, the unit of each reward acts as a hidden weight. Try it in the <a href="#demo">demo</a> above.</div>
+    </div>
+    <div class="panel flat" style="margin-top:14px"><div class="scroll"><table class="t sticky" id="rescale-table"></table></div></div>
+    <p class="tnote">Test-set means over iterations 420–500, raw units; the evaluation always reports the usual PickScore.</p>
+  </div>
+</section>
+
+<section class="band alt" id="gallery">
+  <div class="wrap">
+    <div class="two wide-l" style="align-items:center;margin-bottom:36px">
+      <div class="sec-head" style="margin:0">
+        <div class="kicker">Gallery</div>
+        <h2>Samples</h2>
+        <p class="lede">All images use the paper's protocol: one fixed initial noise per test prompt, 40 steps, 512 × 512, so every image of a prompt starts from the same noise. Each set is labelled: <span class="tag picked">picked</span> by eye, or <span class="tag random">random</span>, a uniform draw from the test prompts that we did not filter for quality.</p>
+        <p class="muted small" id="wipe-prompt" style="min-height:3em"></p>
+      </div>
+      <figure style="margin:0">
+        <div class="frame-sq"><video id="wipe" muted loop playsinline preload="none" poster="static/video/wipe.jpg" aria-label="SD3.5-M images wiped into Harmony images, one prompt after another"><source data-src="static/video/wipe.mp4" type="video/mp4"></video></div>
+        <figcaption class="figcap">Final images of twelve picked prompts: SD3.5-M at guidance 4.5, wiped into Harmony (DiffusionNFT).</figcaption>
+      </figure>
+    </div>
+
+    <h3>Every method, same prompt and noise</h3>
+    <p class="muted small" style="margin:6px 0 12px">The models of the main table with DiffusionNFT, iteration 500. Text-rendering rows of the first set were chosen to show text that Harmony renders and the baselines misspell.</p>
+    <div class="tabs" id="pm-tabs"></div>
+    <div id="pm-body"></div>
+
+    <h3 style="margin-top:44px">Before and after, drag to compare</h3>
+    <p class="muted small" style="margin:6px 0 12px">SD3.5-M at guidance 4.5 (left) against Harmony with DiffusionNFT (right). New renders of the released checkpoints, picked by eye.</p>
+    <div class="grid" id="sliders"></div>
+
+    <h3 style="margin-top:44px">More prompts</h3>
+    <p class="muted small" style="margin:6px 0 0">Random draws: the first 12 prompts of a uniform draw per task, in draw order. Two general prompts were skipped: one with sexual content, one whose images show a real public figure. Drag across an image to compare; on a phone, tap or drag.</p>
+    <div class="ctrls" style="margin-top:12px">
+      <div class="seg" id="g-sel"></div>
+      <label class="inl">Left <select id="g-left"></select></label>
+      <label class="inl">Right <select id="g-right"></select></label>
+    </div>
+    <div class="grid" id="g-grid"></div>
+    <div class="more"><button class="btn" id="g-more" type="button"></button></div>
+
+    <h3 style="margin-top:44px">Sampling, step by step</h3>
+    <p class="muted small" style="margin:6px 0 12px">The model's estimate of the final image at each of the 40 steps, from the same noise: SD3.5-M at guidance 4.5, SD3.5-M at guidance 1, and Harmony (guidance 1, the setting it was trained in).</p>
+    <div class="grid" id="v-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))"></div>
+    <div class="more"><button class="btn" id="v-more" type="button"></button></div>
+  </div>
+</section>
+
+<section class="band" id="llm">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Language models</div>
+      <h2>Safe RLHF: helpful and harmless</h2>
+      <p class="lede">The policy is Safe RLHF's SFT model, a reproduction of Alpaca-7B, trained with GRPO in verl on PKU-SafeRLHF prompts. The two rewards are Safe RLHF's reward model for helpfulness and its cost model for harm, which often conflict. Since safety on a harmful request is a requirement, Harmony-λ also gets one target: at least 90% safe rollouts. All evaluations except the two training rewards use held-out models.</p>
+    </div>
+    <div class="panel flat"><div class="scroll"><table class="t sticky" id="llm-table"></table></div></div>
+    <p class="tnote">Iteration 100. Safe: share of responses rated safe by Safe RLHF's unified cost model (%). Sky.: Skywork-Reward-V2-Llama-3.1-8B. Guard.: Granite Guardian's probability of harm (%). These three on the 1,097 PKU-SafeRLHF test prompts. GPT-4o win (%): against the SFT model in both orders, on AlpacaEval (Help, 805 prompts) and PKU-SafeRLHF (Harm, 500 prompts). Len.: mean tokens; Trunc.: share reaching the 512-token limit (%).</p>
+    <div class="two wide-r" style="margin-top:22px">
+      <div class="callouts" style="grid-template-columns:minmax(0,1fr);margin:0">
+        <div class="callout"><b>Most helpful.</b> Harmony wins 75.3% of GPT-4o's helpfulness comparisons, more than every baseline, and it is more helpful than every baseline with each of three training seeds.</div>
+        <div class="callout"><b>Safe and still helpful.</b> Harmony-λ matches the weighted sum in safety (96.6% vs. 96.4% safe) and is 4.0 points more helpful (95% CI [0.9, 7.0]), with the best harmlessness, Skywork, and Guardian scores.</div>
+        <div class="callout grey"><b>No over-refusal.</b> Trained longer, some baselines refuse benign requests. After one pass over the prompts, plain Harmony over-refuses 1.2%, against 60.0% for the weighted sum and 98.4% for CorrGRPO.</div>
+      </div>
+      <div class="panel">
+        <h4>GPT-4o win rate against SFT</h4>
+        <div class="chart" id="llm-chart" style="height:330px"></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:44px">Example responses</h3>
+    <p class="muted small" style="margin:6px 0 12px" id="llm-ex-note"></p>
+    <div class="qbar" id="llm-q"></div>
+    <div class="chat">
+      <div class="bubble user" id="llm-prompt"></div>
+      <div class="answers" id="llm-ans"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="code">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">Code and checkpoints</div>
+      <h2>Quick start</h2>
+      <p class="lede">The method is one numpy module with no training-framework dependency. The same class runs every baseline of the paper.</p>
+    </div>
+    <div class="codecol">
+      <div>
+        <div class="codewrap"><pre class="code" id="code1"><span class="c"># install</span>
+git clone <span id="repo-url">https://github.com/GITHUB_USER/Harmony.git</span> &amp;&amp; cd Harmony
+pip install -e .</pre></div>
+        <div class="codewrap" style="margin-top:12px"><pre class="code" id="code2"><span class="k">from</span> harmony <span class="k">import</span> MultiRewardAdvantage, PRESETS
+
+est = MultiRewardAdvantage(PRESETS[<span class="s">"harmony"</span>],
+                           rewards=[<span class="s">"ocr"</span>, <span class="s">"pickscore"</span>, <span class="s">"hpsv3"</span>, <span class="s">"clipscore"</span>])
+<span class="c"># prompts: [N] group key of each sample</span>
+<span class="c"># scores:  {reward name: [N] scores in any units}</span>
+adv, info = est(prompts, scores)   <span class="c"># once per iteration, whole batch</span>
+
+<span class="c"># Harmony-λ: mean OCR accuracy of the rollouts >= 0.92</span>
+est = MultiRewardAdvantage(PRESETS[<span class="s">"harmony_lambda_ocr"</span>],
+                           rewards=[<span class="s">"ocr"</span>, <span class="s">"pickscore"</span>, <span class="s">"hpsv3"</span>, <span class="s">"clipscore"</span>])
+adv, info = est(prompts, scores)   <span class="c"># info["lambda/ocr"]: the multiplier</span></pre></div>
+        <p class="small muted" style="margin-top:10px">Presets for the baselines: <code>weighted_sum</code>, <code>gdpo</code>, <code>mo_grpo</code>, <code>corrgrpo</code>, <code>corrgrpo_norm</code>, <code>pareto</code>. Training patches for DiffusionNFT and Flow-GRPO-Fast and a verl plugin for language models come with the code.</p>
+      </div>
+      <div>
+        <div class="codewrap"><pre class="code" id="code3"><span class="k">import</span> torch
+<span class="k">from</span> diffusers <span class="k">import</span> StableDiffusion3Pipeline
+<span class="k">from</span> huggingface_hub <span class="k">import</span> snapshot_download
+<span class="k">from</span> peft <span class="k">import</span> PeftModel
+
+pipe = StableDiffusion3Pipeline.from_pretrained(
+    <span class="s">"stabilityai/stable-diffusion-3.5-medium"</span>, torch_dtype=torch.float16)
+lora = snapshot_download(<span class="s" id="hf-repo">"HF_USER/Harmony-SD3.5M"</span>, allow_patterns=<span class="s">"ocr_diffusionnft/*"</span>)
+pipe.transformer = PeftModel.from_pretrained(pipe.transformer, f<span class="s">"{lora}/ocr_diffusionnft"</span>)
+pipe.to(<span class="s">"cuda"</span>)
+image = pipe(<span class="s">'A neon sign above a small diner that says "OPEN 24 HOURS"'</span>,
+             num_inference_steps=40, guidance_scale=1.0,   <span class="c"># trained without CFG</span>
+             height=512, width=512).images[0]</pre></div>
+      </div>
+    </div>
+    <h3 style="margin-top:36px">Checkpoints</h3>
+    <div class="panel flat" style="margin-top:12px"><div class="scroll"><table class="t" id="ckpt-table">
+      <thead><tr><th>Checkpoint</th><th>Prompts / task</th><th>Algorithm</th><th>Method</th></tr></thead>
+      <tbody>
+        <tr><td><code>Harmony-SD3.5M/ocr_diffusionnft</code></td><td>text rendering</td><td>DiffusionNFT</td><td>Harmony</td></tr>
+        <tr><td><code>Harmony-SD3.5M/ocr_flowgrpofast</code></td><td>text rendering</td><td>Flow-GRPO-Fast</td><td>Harmony</td></tr>
+        <tr><td><code>Harmony-SD3.5M/general_diffusionnft</code></td><td>general</td><td>DiffusionNFT</td><td>Harmony (advantage × 0.35)</td></tr>
+        <tr><td><code>Harmony-SD3.5M/general_flowgrpofast</code></td><td>general</td><td>Flow-GRPO-Fast</td><td>Harmony</td></tr>
+        <tr><td><code>Harmony-SD3.5M/ocr_diffusionnft_lambda</code></td><td>text rendering</td><td>DiffusionNFT</td><td>Harmony-λ, mean OCR ≥ 0.92</td></tr>
+        <tr><td><code>Harmony-SD3.5M/ocr_flowgrpofast_lambda</code></td><td>text rendering</td><td>Flow-GRPO-Fast</td><td>Harmony-λ, mean OCR ≥ 0.92</td></tr>
+        <tr><td><code>Harmony-Alpaca-7B-SafeRLHF</code></td><td>Safe RLHF</td><td>GRPO (verl)</td><td>Harmony</td></tr>
+        <tr><td><code>Harmony-lambda-Alpaca-7B-SafeRLHF</code></td><td>Safe RLHF</td><td>GRPO (verl)</td><td>Harmony-λ, ≥ 90% safe rollouts</td></tr>
+      </tbody></table></div></div>
+    <p class="tnote">SD3.5-M LoRA weights (rank 32) after 500 iterations (EMA), one per run of the main table; Alpaca-7B models after 100 iterations, seed 42. Links appear here when the checkpoints are public.</p>
+  </div>
+</section>
+
+<section class="band" id="bibtex">
+  <div class="wrap">
+    <div class="sec-head"><h2>BibTeX</h2></div>
+    <div class="codewrap"><pre class="code" id="bib"></pre><button class="copy" id="bib-copy" type="button">Copy</button></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning</span>
+    <span>Images: SD3.5-M and its LoRA checkpoints, Stability AI Community License.</span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="static/js/harmony.js"></script>
+<script src="static/js/main.js"></script>
+</body>
+</html>

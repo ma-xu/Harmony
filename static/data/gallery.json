@@ -1,0 +1,853 @@
+{
+"paper": {
+"path": "static/img/paper/{task}_{method}_{idx}.webp",
+"methods": [
+{
+"key": "base_cfg45",
+"name": "SD3.5-M · 4.5"
+},
+{
+"key": "base",
+"name": "SD3.5-M · 1"
+},
+{
+"key": "ws",
+"name": "Weighted Sum"
+},
+{
+"key": "corrgrpo_bstd",
+"name": "CorrGRPO w/ norm."
+},
+{
+"key": "gdpo",
+"name": "GDPO"
+},
+{
+"key": "gm_indep_sym",
+"name": "Harmony"
+},
+{
+"key": "gm_indep_sym_pw92l2",
+"name": "Harmony-λ"
+}
+],
+"sets": {
+"chosen": [
+{
+"task": "ocr",
+"idx": 26,
+"prompt": "A bird's-eye view of Toronto from a plane, with the CN Tower dominating the center of the frame. The text \"poona\" appears in a cartoon-style bubble near the tower, contrasting with the realistic cityscape below.",
+"selection": "demo"
+},
+{
+"task": "ocr",
+"idx": 308,
+"prompt": "A detailed close-up of a magic carpet with intricate embroidery, prominently featuring the text \"No Shoes Fly Casual\" woven in shimmering threads, set against a backdrop of a serene, cloudy sky.",
+"selection": "demo"
+},
+{
+"task": "ocr",
+"idx": 451,
+"prompt": "A minimal 3D rendering of the word \"ribbentrop\" crafted from light metallic, iridescent chrome thin lines, viewed in an isometric perspective with a super detailed finish, set against a dark background.",
+"selection": "demo"
+},
+{
+"task": "ocr",
+"idx": 117,
+"prompt": "An ancient, weathered stone tablet, partially covered in moss, with the intricate inscription \"Kingdom of the Sun\" prominently carved into its surface, set against a backdrop of dense, overgrown forest.",
+"selection": "picked"
+},
+{
+"task": "ocr",
+"idx": 266,
+"prompt": "A beekeeper stands beside a wooden hive box, carefully labeled \"Buzz Central Handle With Care\", surrounded by a bustling field of wildflowers, with bees fluttering around the hive and the keeper wearing traditional protective gear.",
+"selection": "picked"
+},
+{
+"task": "ocr",
+"idx": 684,
+"prompt": "A vintage rocket ship with intricate nose art that reads \"Mars or Bust\", set against a backdrop of a starry night sky, capturing the spirit of 1950s space exploration.",
+"selection": "picked"
+},
+{
+"task": "general3",
+"idx": 905,
+"prompt": "colourful fairytale illustration, fairytale house, treehouse hid in leaves, magenta leaves, black sky, night,  blue roof, white walls, ladder, detailled, sparkling",
+"selection": "picked"
+},
+{
+"task": "general3",
+"idx": 129,
+"prompt": "An ethereal ghostly dog made of a galaxy effect swirl of stars, insanely detailed, 8k, midjourney style",
+"selection": "picked"
+}
+],
+"random": [
+{
+"task": "ocr",
+"idx": 167,
+"prompt": "A rustic farmer’s barn door with a weathered sign warning \"Beware of Zombie Cows\", set against a misty, early morning backdrop. The door shows signs of age and use, with the sign adding a touch of eerie humor to the scene.",
+"selection": "random"
+},
+{
+"task": "ocr",
+"idx": 206,
+"prompt": "A birthday card interior with a whimsical, pastel-colored design, featuring the message \"Make A Wish\" in elegant, cursive handwriting, surrounded by sparkling candles and colorful confetti.",
+"selection": "random"
+},
+{
+"task": "ocr",
+"idx": 700,
+"prompt": "A close-up of a vintage pocket watch interior, intricately engraved with \"Tempus Fugit\", showcasing the detailed mechanics and aged, golden finish.",
+"selection": "random"
+},
+{
+"task": "ocr",
+"idx": 798,
+"prompt": "A chef stands in a bustling kitchen, their apron splattered with vibrant sauce and emblazoned with the phrase \"Kiss the Cook\", capturing the lively essence of a busy culinary environment.",
+"selection": "random"
+},
+{
+"task": "general3",
+"idx": 149,
+"prompt": "Nissan GT-R in a parking lot, raining, film grain, moody",
+"selection": "random"
+},
+{
+"task": "general3",
+"idx": 523,
+"prompt": ", fantasy, pastel, absurdist, photo, Wes anderson, hornet characters",
+"selection": "random"
+},
+{
+"task": "general3",
+"idx": 839,
+"prompt": "World War 1 by Hieronymus Bosch",
+"selection": "random"
+},
+{
+"task": "general3",
+"idx": 926,
+"prompt": "a photo of a austin mini in a teddybear museum,lots of teddy bears smiling,toy cars,",
+"selection": "random"
+}
+]
+}
+},
+"gen": {
+"path": "static/img/gen/{task}/{model}/{idx}.webp",
+"models": [
+{
+"key": "base_cfg45",
+"name": "SD3.5-M, guidance 4.5 (its default)",
+"short": "SD3.5-M · 4.5",
+"side": "left",
+"tasks": [
+"ocr",
+"general"
+]
+},
+{
+"key": "base",
+"name": "SD3.5-M, guidance 1 (Harmony's sampler)",
+"short": "SD3.5-M · 1",
+"side": "left",
+"tasks": [
+"ocr",
+"general"
+]
+},
+{
+"key": "harmony_nft",
+"name": "Harmony · DiffusionNFT",
+"short": "Harmony",
+"side": "right",
+"tasks": [
+"ocr",
+"general"
+]
+},
+{
+"key": "harmony_fgf",
+"name": "Harmony · Flow-GRPO-Fast",
+"short": "Harmony · FGF",
+"side": "right",
+"tasks": [
+"ocr",
+"general"
+]
+},
+{
+"key": "harmony_lambda_nft",
+"name": "Harmony-λ · DiffusionNFT (text only)",
+"short": "Harmony-λ",
+"side": "right",
+"tasks": [
+"ocr"
+]
+}
+],
+"items": [
+{
+"task": "ocr",
+"idx": 26,
+"prompt": "A bird's-eye view of Toronto from a plane, with the CN Tower dominating the center of the frame. The text \"poona\" appears in a cartoon-style bubble near the tower, contrasting with the realistic cityscape below.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 308,
+"prompt": "A detailed close-up of a magic carpet with intricate embroidery, prominently featuring the text \"No Shoes Fly Casual\" woven in shimmering threads, set against a backdrop of a serene, cloudy sky.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 451,
+"prompt": "A minimal 3D rendering of the word \"ribbentrop\" crafted from light metallic, iridescent chrome thin lines, viewed in an isometric perspective with a super detailed finish, set against a dark background.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 14,
+"prompt": "A detailed ski resort trail map with a prominent marker labeled \"Black Diamond Run\", set against a snowy backdrop with pine trees and skiers in the distance, capturing the thrill and challenge of the advanced slope.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 52,
+"prompt": "A cozy bakery interior with a glass display case prominently featuring a label that reads \"Fresh Baked Daily\", surrounded by an assortment of freshly baked breads and pastries, bathed in warm, inviting lighting.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 66,
+"prompt": "A vibrant car dealership banner reads \"Electric Vehicles Here\" in bold letters, showcasing a variety of sleek electric cars parked neatly in front of a modern showroom with large glass windows reflecting the sunny sky.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 76,
+"prompt": "A bustling carnival scene with colorful lights and joyful crowds. At the entrance of a towering, vibrant ferris wheel, a sign reads \"Must Be This Tall\" next to a painted figure indicating the height requirement. Children look up with anticipation, some eager, others discouraged.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 97,
+"prompt": "A beautifully decorated birthday cake with smooth blue icing, the letters \"Happy 30th Jake\" elegantly spelled out on top, surrounded by colorful candles and sparkling decorations, set on a white tablecloth in a cozy living room.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 103,
+"prompt": "An astronaut stands against the backdrop of a star-studded universe, the helmet visor clearly reflecting the text \"Mission Control\" amidst the serene glow of distant galaxies and the Earth hanging in the void.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 117,
+"prompt": "An ancient, weathered stone tablet, partially covered in moss, with the intricate inscription \"Kingdom of the Sun\" prominently carved into its surface, set against a backdrop of dense, overgrown forest.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 218,
+"prompt": "A vintage movie theater marquee glowing under the night sky, prominently displaying \"Robots in Love\" in bright neon lights, with a crowd of excited moviegoers lining up to buy tickets.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 225,
+"prompt": "A vintage poster design featuring the title text \"The Great Gatsby\" in elegant, Art Deco typography, set against a backdrop of a glamorous 1920s cityscape at night, with luxurious cars and fashionably dressed figures.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 253,
+"prompt": "A realistic photograph of a school bus stop sign with the text \"Stop When Red Lights Flash\" prominently displayed, set against a suburban street scene with a yellow school bus pulling over and children waiting at the stop.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 296,
+"prompt": "A vibrant poster design featuring the title text \"The Shining Hour\" in bold, illuminated letters, set against a backdrop of a radiant sunrise, with silhouettes of majestic mountains in the distance, evoking a sense of dawn and new beginnings.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 358,
+"prompt": "A neon bar sign shaped like a cocktail glass, displaying the text \"Tipsy Hour\", illuminated against a dark urban night, with a subtle glow reflecting on the wet pavement below.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 401,
+"prompt": "A bustling airport terminal with an electronic departure board prominently displaying \"Flight 815 Cancelled\" in red, surrounded by frustrated passengers and airport staff trying to assist them.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 466,
+"prompt": "A vibrant hot air balloon with a wicker basket, featuring a prominently displayed sign that reads \"Enjoy the Ride\", soaring above a scenic landscape at sunrise, with soft golden light illuminating the basket and the surrounding countryside.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 496,
+"prompt": "A bustling city street at dusk, with a modern bus stop featuring a digital sign flashing \"Next Bus 10 Minutes\". Passersby wait impatiently, some checking their phones, others chatting. The scene is lit by the glow of street lamps and the digital sign, creating a vibrant, realistic atmosphere.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 501,
+"prompt": "An ancient Pharaoh’s tomb interior, dimly lit by torches, revealing intricate hieroglyphs on the walls that spell \"Cursed WiFi Password\" in a blend of traditional Egyptian symbols and modern text.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 514,
+"prompt": "A realistic photograph of a brick wall covered in graffiti, prominently featuring the bold text \"Revolution Now\" in vibrant, dynamic colors, with the surrounding tags and artwork adding depth and context to the scene.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 639,
+"prompt": "A weather station's monitor displays \"Storm Alert Level 3\" amidst a dark, stormy sky, with lightning illuminating the background and raindrops splattering on the screen. The scene captures the tension and urgency of the approaching storm.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 684,
+"prompt": "A vintage rocket ship with intricate nose art that reads \"Mars or Bust\", set against a backdrop of a starry night sky, capturing the spirit of 1950s space exploration.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 700,
+"prompt": "A close-up of a vintage pocket watch interior, intricately engraved with \"Tempus Fugit\", showcasing the detailed mechanics and aged, golden finish.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 726,
+"prompt": "A medieval knight stands proudly, his shield emblazoned with the motto \"Defend the Realm\", reflecting the determination and honor of his cause. The shield's intricate design and weathered metal convey the battles and history it has witnessed.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 903,
+"prompt": "A DJ's turntable neon sign glowing \"Live Mix Tonight\" in a dimly lit, modern club, with DJ equipment and a crowd of people in the background, captured in a realistic photographic style.",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 1003,
+"prompt": "A skyscraper window cleaner's bucket, tagged \"Wash Away the Grime\", hangs from a high-rise in a bustling city, reflecting the sunlight and the towering buildings around it.",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 129,
+"prompt": "An ethereal ghostly dog made of a galaxy effect swirl of stars, insanely detailed, 8k, midjourney style",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 905,
+"prompt": "colourful fairytale illustration, fairytale house, treehouse hid in leaves, magenta leaves, black sky, night,  blue roof, white walls, ladder, detailled, sparkling",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 140,
+"prompt": "Enchanted forest reflecting on a crystal ball",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 149,
+"prompt": "Nissan GT-R in a parking lot, raining, film grain, moody",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 185,
+"prompt": "UV photography of rocky cliffs with sparkly quartz crystals",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 201,
+"prompt": "photo of an extremely cute alien fish swimming an alien habitable underwater planet, coral reefs, dream-like atmosphere, water, plants, peaceful, serenity, calm ocean, tansparent water, reefs, fish, coral, inner peace, awareness, silence, nature, evolution",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 216,
+"prompt": "a big glass marble with a glowing Bohr atom model inside",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 298,
+"prompt": "a hybrid between a bobcat ocelot and bornean clouded leopard, 4k, 8k, video game, unreal engine, hyperrealistic, hyperdetailed",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 322,
+"prompt": "Photo of a wooly mammoth in Times Square.",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 339,
+"prompt": "golden knight, oil painting, extremely detailed, art station, concept art, faded pallette",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 394,
+"prompt": "a steampunk spaceship, in orbit around the planet saturn",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 485,
+"prompt": "futuristic cheshire cat alice in wonderland by tim burton wallpaper, top hat, floating, cgi, by, increadibly detailed, stunning mysterious atmosphere",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 516,
+"prompt": "Cute cat, oil painting by bob ross",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 713,
+"prompt": "A kangaroo wearing a yellow raincoat, holding a sign that says \"I need an umbrella\", in a forest, while it is raining, professional photography, realistic photography, 8k, Bokeh",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 716,
+"prompt": "Cute little sweet humanoid suricate, dressed with shoes and cap, riding a skateboard in the park, unreal engine, hyperrealistic, octane render",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 790,
+"prompt": "Photo of a pigeon in a well tailored suit and a bitcoin in hand, getting a cup of coffee in a cafe in the morning",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 926,
+"prompt": "a photo of a austin mini in a teddybear museum,lots of teddy bears smiling,toy cars,",
+"sel": "picked"
+},
+{
+"task": "general",
+"idx": 1020,
+"prompt": "A large spider mech with a cannon",
+"sel": "picked"
+},
+{
+"task": "ocr",
+"idx": 407,
+"prompt": "A hiker pauses on a mountain trail, their backpack prominently displaying a \"Supplies Checked\" tag, ensuring all essentials are accounted for. The rugged terrain and lush forest backdrop highlight the adventurous spirit of the journey.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 60,
+"prompt": "A detailed science fair poster titled \"Volcano Eruption Experiment\", showcasing a colorful, explosive model of a volcano with lava spilling down its sides, surrounded by diagrams and facts about volcanic eruptions, all set against a vibrant, educational background.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 884,
+"prompt": "A detective's worn notebook lies open on a cluttered desk, the page showing the handwritten entry \"Case Unsolved\" in bold, dark ink, surrounded by scattered evidence photos and notes. A dim desk lamp casts a warm glow, highlighting the mystery.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 396,
+"prompt": "A realistic photograph of an engraved stone plaque at the park entrance, with the text \"Memorial Garden 2020\" clearly visible, surrounded by lush greenery and a path leading into the park.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 353,
+"prompt": "A vintage leather-bound journal titled \"My Secret Thoughts\" lies open on a rustic wooden table, the pages filled with handwritten entries. Soft, warm lighting casts gentle shadows, enhancing the tactile quality of the leather and the delicate penmanship.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 615,
+"prompt": "A close-up of a dog's food bowl, etched with the words \"Good Boy Buffet\", sitting on a wooden floor, with sunlight streaming in from a nearby window, casting a warm glow.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 935,
+"prompt": "A vibrant concert stage backdrop for the \"World Tour Finale Night\", featuring dynamic lighting, a large LED screen displaying the tour's logo, and a crowd of enthusiastic fans in the background, all set under a starry night sky.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 871,
+"prompt": "A realistic photograph of a science fair poster titled \"Volcano Eruption Study\", featuring a detailed illustration of a volcanic eruption, scientific notes, and graphs explaining the process and impact of volcanic activity.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 264,
+"prompt": "A realistic photograph of a roadside billboard displaying \"Next Exit 2 Miles\" against a backdrop of a busy highway, with cars passing by in the evening light.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 1009,
+"prompt": "A movie poster featuring a rugged, muscular man standing confidently against a city skyline at sunset, with the title text \"Rock\" prominently displayed in bold, retro fonts at the top of the poster.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 904,
+"prompt": "A cluttered desk with a detective’s case file titled \"Unsolved Mystery 45\" in the center, surrounded by magnifying glasses, maps, and old photographs. The room is dimly lit by a desk lamp, casting shadows on the walls.",
+"sel": "random"
+},
+{
+"task": "ocr",
+"idx": 729,
+"prompt": "A heroic figure stands against a city skyline at dusk, wearing a flowing red and blue cape embroidered with \"Captain Justice\" in gold thread, reflecting the last light of the day. The hero's silhouette is strong, with one arm raised in a protective gesture.",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 923,
+"prompt": "forest enviroment, full of webs and insect, mushrooms, thick fog,artstation, in style of studio ghibli",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 673,
+"prompt": "Video game pixel Sprite of a Walking Turnip enemy",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 630,
+"prompt": "A mature anime girl playing vollyball",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 654,
+"prompt": "Family logo, minimalism, color logo, dribbble website logo, mindjourney style, HD, 3d, ultra realism. Home comfort. Gold and marble, Indian luxury",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 444,
+"prompt": "Folder icon in the form of a toolbox for the Mac OS desktop",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 179,
+"prompt": "inside view of Yankee stadium, dark night at dusk, breathtaking art, stunning, high resolution, highly detailed, i8k",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 166,
+"prompt": "Neon sign with the inscription \"Neuro degeneration\"",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 382,
+"prompt": ", fantasy, pastel, absurdist, photo, refined, textile man",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 687,
+"prompt": "tiny cute kitten plush stuffed toy, anthropomorphic, surrounded by vines, pixar style eyes, pokemon anime style, octane render, fantasy, volumetric light, soft cinematic lighting, tinycore, cutecore, realistic, 8k",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 706,
+"prompt": "a promotional photo of the new vive vr headset, shiny slick new",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 153,
+"prompt": "A handsome worried man with his sad and injured German Shepard being examined the veterinarian",
+"sel": "random"
+},
+{
+"task": "general",
+"idx": 527,
+"prompt": "UV night photo of rocky cliffs in black and white with small sparkly quartz crystals",
+"sel": "random"
+}
+],
+"random_note": "first 12 prompts of a uniform draw per task, in draw order; skipped for sexual content: {'general': [311, 989]}"
+},
+"sliders": [
+{
+"task": "ocr",
+"idx": 308
+},
+{
+"task": "ocr",
+"idx": 903
+},
+{
+"task": "ocr",
+"idx": 225
+},
+{
+"task": "general",
+"idx": 129
+},
+{
+"task": "general",
+"idx": 322
+},
+{
+"task": "general",
+"idx": 713
+}
+],
+"videos": [
+{
+"task": "ocr",
+"idx": 26,
+"sel": "picked",
+"prompt": "A bird's-eye view of Toronto from a plane, with the CN Tower dominating the center of the frame. The text \"poona\" appears in a cartoon-style bubble near the tower, contrasting with the realistic cityscape below.",
+"src": "static/video/clip_ocr_0026.mp4",
+"poster": "static/video/clip_ocr_0026.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "ocr",
+"idx": 451,
+"sel": "picked",
+"prompt": "A minimal 3D rendering of the word \"ribbentrop\" crafted from light metallic, iridescent chrome thin lines, viewed in an isometric perspective with a super detailed finish, set against a dark background.",
+"src": "static/video/clip_ocr_0451.mp4",
+"poster": "static/video/clip_ocr_0451.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "ocr",
+"idx": 218,
+"sel": "picked",
+"prompt": "A vintage movie theater marquee glowing under the night sky, prominently displaying \"Robots in Love\" in bright neon lights, with a crowd of excited moviegoers lining up to buy tickets.",
+"src": "static/video/clip_ocr_0218.mp4",
+"poster": "static/video/clip_ocr_0218.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "general",
+"idx": 905,
+"sel": "picked",
+"prompt": "colourful fairytale illustration, fairytale house, treehouse hid in leaves, magenta leaves, black sky, night,  blue roof, white walls, ladder, detailled, sparkling",
+"src": "static/video/clip_general_0905.mp4",
+"poster": "static/video/clip_general_0905.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "ocr",
+"idx": 407,
+"sel": "random",
+"prompt": "A hiker pauses on a mountain trail, their backpack prominently displaying a \"Supplies Checked\" tag, ensuring all essentials are accounted for. The rugged terrain and lush forest backdrop highlight the adventurous spirit of the journey.",
+"src": "static/video/clip_ocr_0407.mp4",
+"poster": "static/video/clip_ocr_0407.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "general",
+"idx": 923,
+"sel": "random",
+"prompt": "forest enviroment, full of webs and insect, mushrooms, thick fog,artstation, in style of studio ghibli",
+"src": "static/video/clip_general_0923.mp4",
+"poster": "static/video/clip_general_0923.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "ocr",
+"idx": 514,
+"sel": "picked",
+"prompt": "A realistic photograph of a brick wall covered in graffiti, prominently featuring the bold text \"Revolution Now\" in vibrant, dynamic colors, with the surrounding tags and artwork adding depth and context to the scene.",
+"src": "static/video/clip_ocr_0514.mp4",
+"poster": "static/video/clip_ocr_0514.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "general",
+"idx": 713,
+"sel": "picked",
+"prompt": "A kangaroo wearing a yellow raincoat, holding a sign that says \"I need an umbrella\", in a forest, while it is raining, professional photography, realistic photography, 8k, Bokeh",
+"src": "static/video/clip_general_0713.mp4",
+"poster": "static/video/clip_general_0713.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "ocr",
+"idx": 60,
+"sel": "random",
+"prompt": "A detailed science fair poster titled \"Volcano Eruption Experiment\", showcasing a colorful, explosive model of a volcano with lava spilling down its sides, surrounded by diagrams and facts about volcanic eruptions, all set against a vibrant, educational background.",
+"src": "static/video/clip_ocr_0060.mp4",
+"poster": "static/video/clip_ocr_0060.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "general",
+"idx": 673,
+"sel": "random",
+"prompt": "Video game pixel Sprite of a Walking Turnip enemy",
+"src": "static/video/clip_general_0673.mp4",
+"poster": "static/video/clip_general_0673.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "ocr",
+"idx": 1003,
+"sel": "picked",
+"prompt": "A skyscraper window cleaner's bucket, tagged \"Wash Away the Grime\", hangs from a high-rise in a bustling city, reflecting the sunlight and the towering buildings around it.",
+"src": "static/video/clip_ocr_1003.mp4",
+"poster": "static/video/clip_ocr_1003.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+},
+{
+"task": "general",
+"idx": 216,
+"sel": "picked",
+"prompt": "a big glass marble with a glowing Bohr atom model inside",
+"src": "static/video/clip_general_0216.mp4",
+"poster": "static/video/clip_general_0216.jpg",
+"panels": [
+"SD3.5-M · 4.5",
+"SD3.5-M · 1",
+"Harmony"
+]
+}
+],
+"wipe": {
+"src": "static/video/wipe.mp4",
+"poster": "static/video/wipe.jpg",
+"items": [
+{
+"task": "ocr",
+"idx": 26,
+"prompt": "A bird's-eye view of Toronto from a plane, with the CN Tower dominating the center of the frame. The text \"poona\" appears in a cartoon-style bubble near the tower, contrasting with the realistic cityscape below."
+},
+{
+"task": "general",
+"idx": 129,
+"prompt": "An ethereal ghostly dog made of a galaxy effect swirl of stars, insanely detailed, 8k, midjourney style"
+},
+{
+"task": "ocr",
+"idx": 451,
+"prompt": "A minimal 3D rendering of the word \"ribbentrop\" crafted from light metallic, iridescent chrome thin lines, viewed in an isometric perspective with a super detailed finish, set against a dark background."
+},
+{
+"task": "general",
+"idx": 905,
+"prompt": "colourful fairytale illustration, fairytale house, treehouse hid in leaves, magenta leaves, black sky, night,  blue roof, white walls, ladder, detailled, sparkling"
+},
+{
+"task": "ocr",
+"idx": 218,
+"prompt": "A vintage movie theater marquee glowing under the night sky, prominently displaying \"Robots in Love\" in bright neon lights, with a crowd of excited moviegoers lining up to buy tickets."
+},
+{
+"task": "general",
+"idx": 713,
+"prompt": "A kangaroo wearing a yellow raincoat, holding a sign that says \"I need an umbrella\", in a forest, while it is raining, professional photography, realistic photography, 8k, Bokeh"
+},
+{
+"task": "ocr",
+"idx": 639,
+"prompt": "A weather station's monitor displays \"Storm Alert Level 3\" amidst a dark, stormy sky, with lightning illuminating the background and raindrops splattering on the screen. The scene captures the tension and urgency of the approaching storm."
+},
+{
+"task": "general",
+"idx": 322,
+"prompt": "Photo of a wooly mammoth in Times Square."
+},
+{
+"task": "ocr",
+"idx": 1003,
+"prompt": "A skyscraper window cleaner's bucket, tagged \"Wash Away the Grime\", hangs from a high-rise in a bustling city, reflecting the sunlight and the towering buildings around it."
+},
+{
+"task": "general",
+"idx": 790,
+"prompt": "Photo of a pigeon in a well tailored suit and a bitcoin in hand, getting a cup of coffee in a cafe in the morning"
+},
+{
+"task": "ocr",
+"idx": 514,
+"prompt": "A realistic photograph of a brick wall covered in graffiti, prominently featuring the bold text \"Revolution Now\" in vibrant, dynamic colors, with the surrounding tags and artwork adding depth and context to the scene."
+},
+{
+"task": "general",
+"idx": 216,
+"prompt": "a big glass marble with a glowing Bohr atom model inside"
+}
+],
+"seconds_per_prompt": 2.6666666666666665
+}
+}

@@ -1,0 +1,47 @@
+{
+ "fps": 12,
+ "segments": [
+  {
+   "t0": 0.0,
+   "t1": 4.9167,
+   "task": "ocr",
+   "idx": 308,
+   "prompt": "A detailed close-up of a magic carpet with intricate embroidery, prominently featuring the text \"No Shoes Fly Casual\" woven in shimmering threads, set against a backdrop of a serene, cloudy sky."
+  },
+  {
+   "t0": 4.9167,
+   "t1": 9.8333,
+   "task": "ocr",
+   "idx": 225,
+   "prompt": "A vintage poster design featuring the title text \"The Great Gatsby\" in elegant, Art Deco typography, set against a backdrop of a glamorous 1920s cityscape at night, with luxurious cars and fashionably dressed figures."
+  },
+  {
+   "t0": 9.8333,
+   "t1": 14.75,
+   "task": "ocr",
+   "idx": 903,
+   "prompt": "A DJ's turntable neon sign glowing \"Live Mix Tonight\" in a dimly lit, modern club, with DJ equipment and a crowd of people in the background, captured in a realistic photographic style."
+  },
+  {
+   "t0": 14.75,
+   "t1": 19.6667,
+   "task": "general",
+   "idx": 129,
+   "prompt": "An ethereal ghostly dog made of a galaxy effect swirl of stars, insanely detailed, 8k, midjourney style"
+  },
+  {
+   "t0": 19.6667,
+   "t1": 24.5833,
+   "task": "ocr",
+   "idx": 501,
+   "prompt": "An ancient Pharaoh\u2019s tomb interior, dimly lit by torches, revealing intricate hieroglyphs on the walls that spell \"Cursed WiFi Password\" in a blend of traditional Egyptian symbols and modern text."
+  },
+  {
+   "t0": 24.5833,
+   "t1": 29.5,
+   "task": "general",
+   "idx": 322,
+   "prompt": "Photo of a wooly mammoth in Times Square."
+  }
+ ]
+}
