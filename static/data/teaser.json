@@ -5,43 +5,50 @@
    "t0": 0.0,
    "t1": 4.9167,
    "task": "ocr",
-   "idx": 308,
-   "prompt": "A detailed close-up of a magic carpet with intricate embroidery, prominently featuring the text \"No Shoes Fly Casual\" woven in shimmering threads, set against a backdrop of a serene, cloudy sky."
+   "seed": 0,
+   "prompt": "A minimalist anime face close-up drawn in a few thin ink lines, a girl with half-closed eyes and wind-blown hair, the word \"Harmony\" written in small brush letters beside her cheek, a pale green wash on soft white paper, calm and airy."
   },
   {
    "t0": 4.9167,
    "t1": 9.8333,
    "task": "ocr",
-   "idx": 225,
-   "prompt": "A vintage poster design featuring the title text \"The Great Gatsby\" in elegant, Art Deco typography, set against a backdrop of a glamorous 1920s cityscape at night, with luxurious cars and fashionably dressed figures."
+   "seed": 25001,
+   "prompt": "A handmade ceramic vase with a creamy speckled glaze, the word \"Harmony\" carved into its surface in a simple font, a single white tulip inside, bright minimalist studio light."
   },
   {
    "t0": 9.8333,
    "t1": 14.75,
    "task": "ocr",
-   "idx": 903,
-   "prompt": "A DJ's turntable neon sign glowing \"Live Mix Tonight\" in a dimly lit, modern club, with DJ equipment and a crowd of people in the background, captured in a realistic photographic style."
+   "seed": 4003,
+   "prompt": "A minimalist anime scene of a tiny figure on a grassy hill under an enormous pale green sky, one paper kite drifting high above with \"Harmony\" painted on it, vast empty space and a gentle summer breeze."
   },
   {
    "t0": 14.75,
    "t1": 19.6667,
-   "task": "general",
-   "idx": 129,
-   "prompt": "An ethereal ghostly dog made of a galaxy effect swirl of stars, insanely detailed, 8k, midjourney style"
+   "task": "ocr",
+   "seed": 85000,
+   "prompt": "A macro photograph of a pearly seashell with \"Careless Whisper\" delicately engraved inside, resting on white linen, soft diffused light."
   },
   {
    "t0": 19.6667,
    "t1": 24.5833,
    "task": "ocr",
-   "idx": 501,
-   "prompt": "An ancient Pharaoh\u2019s tomb interior, dimly lit by torches, revealing intricate hieroglyphs on the walls that spell \"Cursed WiFi Password\" in a blend of traditional Egyptian symbols and modern text."
+   "seed": 33000,
+   "prompt": "A two-tone anime illustration in pale green and white, a girl sitting on a windowsill reading a book as the curtains lift in the breeze, the book cover showing the title \"Harmony: Simple not Trivial\"."
   },
   {
    "t0": 24.5833,
    "t1": 29.5,
-   "task": "general",
-   "idx": 322,
-   "prompt": "Photo of a wooly mammoth in Times Square."
+   "task": "ocr",
+   "seed": 84001,
+   "prompt": "A candle in a frosted glass jar labeled \"Careless Whisper\" in thin script, a curl of smoke rising in a bright minimalist bathroom with white tiles and soft morning light."
+  },
+  {
+   "t0": 29.5,
+   "t1": 34.4167,
+   "task": "ocr",
+   "seed": 49001,
+   "prompt": "A clean design magazine cover with a single white chair photographed against a soft beige wall, the cover line \"Harmony: Simple not Trivial\" in large thin sans-serif letters across the top."
   }
  ]
 }

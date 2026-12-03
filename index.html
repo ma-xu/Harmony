@@ -85,18 +85,18 @@ window.PAGE_CONFIG = {
 
     <figure class="teaser" style="margin-inline:0">
       <div class="frame">
-        <video id="teaser" muted loop playsinline preload="metadata" poster="static/video/teaser.jpg" aria-label="Sampling with SD3.5-M and with Harmony, side by side">
+        <video id="teaser" muted loop playsinline preload="metadata" poster="static/video/teaser.jpg" aria-label="Sampling with SD3.5-M and with Harmony-λ, side by side">
           <source data-src="static/video/teaser.mp4" type="video/mp4">
         </video>
         <span class="lbl l">SD3.5-M, CFG 4.5</span>
-        <span class="lbl r">+ Harmony</span>
+        <span class="lbl r">+ Harmony-λ</span>
         <span class="step" id="teaser-step">step 0 / 40</span>
       </div>
       <div class="cap">
         <div class="prompt" id="teaser-prompt"></div>
         <div class="dots" id="teaser-dots"></div>
       </div>
-      <figcaption class="figcap">Same prompt, same initial noise. Each frame is the model's estimate of the final image at one of the 40 sampling steps. Left: SD3.5-M before RL at its default guidance 4.5. Right: SD3.5-M after RL with Harmony (DiffusionNFT, no guidance). Test prompts chosen by eye; random draws are in the <a href="#gallery">gallery</a>.</figcaption>
+      <figcaption class="figcap">Same prompt, same initial noise. Each frame is the model's estimate of the final image at one of the 40 sampling steps. Left: SD3.5-M before RL, at its default guidance 4.5. Right: SD3.5-M after RL with Harmony-λ (DiffusionNFT, text rendering, no guidance). We wrote these prompts; for each one we drew 8 seeds from Harmony-λ, kept the one we liked best, and gave the same seed to SD3.5-M. Random draws on the test prompts are in the <a href="#gallery">gallery</a>.</figcaption>
     </figure>
   </div>
 </header>
