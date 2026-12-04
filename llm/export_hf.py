@@ -46,10 +46,14 @@ def main():
             cfg[k] = "float16"
     with open(cfg_path, "w") as f:
         json.dump(cfg, f, indent=2)
+    umask = os.umask(0)
+    os.umask(umask)
     dtypes = set()
     for name in os.listdir(a.target_dir):
         if name.endswith(".safetensors"):
-            with safe_open(os.path.join(a.target_dir, name), "pt") as f:
+            path = os.path.join(a.target_dir, name)
+            os.chmod(path, 0o666 & ~umask)   # verl's merger leaves the weights readable by their owner only
+            with safe_open(path, "pt") as f:
                 dtypes |= {f.get_slice(k).get_dtype() for k in f.keys()}
     assert dtypes == {"F16"}, f"expected fp16 weights, got {dtypes}"
     print(f"fp16 Hugging Face model in {a.target_dir}")

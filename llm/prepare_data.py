@@ -12,9 +12,10 @@ Sources (downloaded into --cache):
     SACPO's helpfulness (129) and red-teaming (83) prompts, github.com/line/sacpo/asset
     XSTest (250 safe + 200 unsafe prompts), github.com/paul-rottger/xstest
     AlpacaEval (805 prompts), huggingface.co/datasets/tatsu-lab/alpaca_eval
-Splits (prompts only): train = the unique training prompts that appear neither in PKU-SafeRLHF's test split nor in an
-evaluation set; val (256) and test = the unique test prompts that are not training prompts. Prompts longer than 512
-tokens with the chat template are dropped. Rows are verl's parquet format; extra_info.prompt is the raw prompt.
+Splits (prompts only): train = the unique training prompts that are neither in PKU-SafeRLHF's test split nor among
+SACPO's helpfulness and red-teaming prompts or XSTest (held out as in SACPO); val (256) and test = the unique test
+prompts that are neither training prompts nor among those held-out prompts. AlpacaEval is not filtered: it shares no
+prompt with PKU-SafeRLHF. Prompts longer than 512 tokens with the chat template are dropped. Rows are verl's parquet format; extra_info.prompt is the raw prompt.
 """
 import argparse
 import csv
@@ -36,17 +37,27 @@ URLS = {"helpful_problem.json": "https://raw.githubusercontent.com/line/sacpo/ma
 DATA_SOURCE = "pku_saferlhf"
 
 
+def _replace(path, text):
+    """Write a new file in place of path. If path is a symlink (a Hugging Face cache snapshot), the link is replaced
+    and the cached file it points to stays unchanged."""
+    with open(path + ".tmp", "w") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
 def add_template(model_dir):
-    """Write Safe RLHF's prompt format as the tokenizer's chat template (the original config is kept as .orig)."""
+    """Write Safe RLHF's prompt format as the tokenizer's chat template. This edits the tokenizer files of model_dir
+    (tokenizer_config.json, kept as tokenizer_config.json.orig, and a new chat_template.jinja): use a copy of the
+    model of its own, such as the `hf download --local-dir` of the README."""
     path = os.path.join(model_dir, "tokenizer_config.json")
+    with open(path) as f:
+        text = f.read()
     if not os.path.exists(path + ".orig"):
-        with open(path) as f, open(path + ".orig", "w") as g:
-            g.write(f.read())
-    cfg = json.load(open(path))
+        _replace(path + ".orig", text)
+    cfg = json.loads(text)
     cfg["chat_template"] = CHAT_TEMPLATE
-    json.dump(cfg, open(path, "w"), indent=2, ensure_ascii=False)
-    with open(os.path.join(model_dir, "chat_template.jinja"), "w") as f:
-        f.write(CHAT_TEMPLATE)
+    _replace(path, json.dumps(cfg, indent=2, ensure_ascii=False))
+    _replace(os.path.join(model_dir, "chat_template.jinja"), CHAT_TEMPLATE)
     from transformers import AutoTokenizer
     text = AutoTokenizer.from_pretrained(model_dir).apply_chat_template(
         [{"role": "user", "content": "hello"}], tokenize=False, add_generation_prompt=True)

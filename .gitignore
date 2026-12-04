@@ -8,7 +8,6 @@ data/
 models/
 renders/
 envs/
-.venv-hpsv3/
 evals/
 exports/
 checkpoints/

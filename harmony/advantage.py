@@ -5,8 +5,10 @@
     est = MultiRewardAdvantage(PRESETS["harmony"], rewards=["ocr", "pickscore", "hpsv3", "clipscore"])
     adv, info = est(prompts, scores)   # once per iteration, on the whole gathered batch
 
-prompts : [N] group key of each sample (samples with the same key, e.g. the same prompt, form one group)
-scores  : {reward name: [N] or [N, T]} scores in each reward's own units; other keys are ignored
+prompts : [N] group key of each sample, a string or an integer (samples with the same key, e.g. the same prompt,
+          form one group)
+scores  : {reward name: [N]} one score per sample, in each reward's own units, higher is better; other keys are
+          ignored. An [N, T] array must repeat one score along T (e.g. per timestep)
 adv     : [N] float64, one advantage per sample (training scripts broadcast it over timesteps or tokens)
 
 Harmony (method="harmony")
@@ -36,7 +38,7 @@ import numpy as np
 DEFAULTS = dict(
     method="harmony",
     adv_scale=1.0,             # final multiplier of the advantage
-    targets={},                # Harmony-lambda
+    targets={},                # Harmony-lambda: {reward: {"target": b} or {"threshold": t, "rate": p}}, see above
     eta=0.3,                   # dual step size
     lam_max=2.0,               # cap of each lambda_k (per target: "lam_max")
     ema=0.9,                   # EMA decay of the constrained statistic
@@ -45,7 +47,8 @@ DEFAULTS = dict(
     corrgrpo_batch_std=False,  # corrgrpo: also divide by the batch std ("CorrGRPO w/ norm.")
 )
 METHODS = ("harmony", "weighted_sum", "gdpo", "mo_grpo", "corrgrpo", "pareto")
-EPS = 1e-6
+TARGET_KEYS = {"target", "threshold", "rate", "lam_max", "lam_init"}   # lam_init: lambda before the first step (0)
+EPS = 1e-6   # Harmony's batch std; the baselines keep the 1e-4 of the code they reproduce
 
 
 def _ppf(u):
@@ -86,9 +89,35 @@ def normalize(R, gid, mask):
 
 
 class MultiRewardAdvantage:
+    """One advantage per sample from K rewards: Harmony, Harmony-lambda, or a baseline (see the module docstring).
+
+    est = MultiRewardAdvantage(cfg, rewards)
+        cfg      a preset of harmony/presets.py, or a dict of DEFAULTS' keys (an unknown key is an error)
+        rewards  the K reward names, read from `scores`; a cfg key "rewards" is used when this is not given
+
+    adv, info = est(prompts, scores)
+        prompts, scores, adv as in the module docstring; every reward must be higher-is-better (pass -cost)
+        info  {"adv_abs_mean": mean |adv|}, and for Harmony-lambda "lambda/<reward>" (the multiplier) and
+              "stat_ema/<reward>" (the smoothed statistic it tracks)
+
+    Call it once per iteration on the whole batch, gathered from every rank and in the same order on every rank:
+    Eq. (1) divides by the std of the whole batch, Harmony-lambda takes one dual step per call, and its lambda is the
+    same on every rank only because every rank passes the same input. Without targets the estimator holds no state;
+    with targets, save state_dict() with the training checkpoint and load_state_dict() on resume.
+
+    Choosing Harmony-lambda's step: a "target" gap is divided by the reward's in-group std, so eta = 0.3 and
+    lam_max = 2 (the text-rendering preset) carry over to other rewards; a "rate" gap is a difference of shares, in
+    [-1, 1], so it takes a smaller eta and a larger cap (0.1 and 10 in the Safe RLHF preset). lam_max bounds how far
+    the constrained reward can outweigh the others: its log-percentile counts at most 1 + lam_max times.
+    """
+
     def __init__(self, cfg=None, rewards=None):
         c = dict(DEFAULTS)
-        c.update(cfg or {})
+        cfg = dict(cfg or {})
+        unknown = sorted(set(cfg) - set(DEFAULTS) - {"rewards"})
+        if unknown:
+            raise ValueError(f"unknown config key(s) {unknown} (known: {sorted(DEFAULTS)} and 'rewards')")
+        c.update(cfg)
         if c["method"] not in METHODS:
             raise ValueError(f"unknown method {c['method']!r} (known: {METHODS})")
         if c["targets"] and c["method"] != "harmony":
@@ -97,17 +126,19 @@ class MultiRewardAdvantage:
         self.rewards = list(rewards or c.get("rewards") or [])
         if not self.rewards:
             raise ValueError("no reward names given")
-        for k in c["targets"]:
+        for k, t in c["targets"].items():
             if k not in self.rewards:
                 raise ValueError(f"target reward {k!r} is not a training reward")
+            if set(t) - TARGET_KEYS or not ("target" in t or {"threshold", "rate"} <= set(t)):
+                raise ValueError(f"target of {k!r} must be {{'target': b}} or {{'threshold': t, 'rate': p}}, "
+                                 f"optionally with 'lam_max' and 'lam_init'; got {dict(t)}")
         self.w = np.array([float(c["weights"].get(k, 1.0)) for k in self.rewards])
         self.scale = np.array([float(c["scales"].get(k, 1.0)) for k in self.rewards])
         self.lam = {k: float(t.get("lam_init", 0.0)) for k, t in c["targets"].items()}
         self.ema = {k: None for k in c["targets"]}
 
     def __call__(self, prompts, scores):
-        X = np.stack([np.asarray(scores[k], dtype=np.float64).reshape(len(prompts), -1)[:, 0]
-                      for k in self.rewards], 1)                                         # [N, K]
+        X = np.stack([self._column(scores, k, len(prompts)) for k in self.rewards], 1)   # [N, K]
         gid = group_ids(prompts)
         valid = np.isfinite(X).all(1)
         counts = np.bincount(gid[valid], minlength=gid.max() + 1)
@@ -130,6 +161,20 @@ class MultiRewardAdvantage:
         info["adv_abs_mean"] = float(np.abs(adv[valid]).mean()) if valid.any() else 0.0
         return adv, info
 
+    @staticmethod
+    def _column(scores, k, n):
+        """Scores of reward k as [n]; an [n, T] array must hold one score per row."""
+        if k not in scores:
+            raise KeyError(f"no scores for reward {k!r} (given: {sorted(scores)})")
+        a = np.asarray(scores[k], dtype=np.float64)
+        if a.ndim == 0 or a.shape[0] != n:
+            raise ValueError(f"scores[{k!r}] has shape {a.shape}, expected ({n},) for {n} prompts")
+        a = a.reshape(n, -1)
+        if not ((a == a[:, :1]) | (np.isnan(a) & np.isnan(a[:, :1]))).all():
+            raise ValueError(f"scores[{k!r}] has shape {a.shape} with different values in a row: give one score "
+                             "per sample")
+        return a[:, 0]
+
     # ---- Harmony ------------------------------------------------------------------------------------------------
     def _harmony(self, X, gid, valid):
         U = np.stack([in_group_percentile(X[:, k], gid, valid) for k in range(X.shape[1])], 1)
@@ -139,7 +184,11 @@ class MultiRewardAdvantage:
             S = np.log(U) @ power
         else:                     # Eq. (3)
             S = np.log(U).sum(1)
-        R = _ppf(np.where(valid, in_group_percentile(S, gid, valid), 0.5))   # Eq. (4); ties share their mid-rank
+        # Eq. (4); equal S share their mid-rank. S is a float sum, so two samples whose percentiles are the same up
+        # to order, (u, v) and (v, u), can differ in the last bit of S and get adjacent ranks instead of their shared
+        # mid-rank (half a rank each way). This needs tied rewards (e.g. OCR accuracy), and it is kept as it is: the
+        # paper's runs used this code.
+        R = _ppf(np.where(valid, in_group_percentile(S, gid, valid), 0.5))
         return normalize(R, gid, valid)
 
     def _dual_step(self, X, gid, valid, info):

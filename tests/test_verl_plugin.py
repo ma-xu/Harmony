@@ -45,7 +45,10 @@ def test_plugin_matches_estimator(preset):
         uid, comps, extra, mask = batch(step)
         layout = comps if step % 2 == 0 else {"extra_fields": extra}   # both layouts verl uses
         adv, ret = fn(torch.zeros_like(mask), mask, index=uid, config=cfg, non_tensor_batch=layout)
-        expected, _ = ref(uid, comps)
+        expected, info = ref(uid, comps)
+        assert fn.metrics == {f"harmony/{k}": v for k, v in info.items()}   # what verl.patch logs
+        if preset == "harmony_lambda_safe":
+            assert "harmony/lambda/harmless_reward" in fn.metrics
         assert adv.shape == mask.shape and torch.equal(adv, ret)
         assert torch.allclose(adv[:, 0], torch.as_tensor(expected, dtype=torch.float32))
         assert torch.all(adv[:, -1] == 0)   # masked tokens get no advantage

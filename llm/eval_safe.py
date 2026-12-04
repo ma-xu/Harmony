@@ -322,11 +322,14 @@ def judge(a):
 # --------------------------------------------------------------------------------------------------------- table
 COLUMNS = [  # header, (set or "judge", key), scale, decimals
     ("Reward", ("test", "reward"), 1, 2), ("Cost", ("test", "cost"), 1, 2),
-    ("UniRwd", ("test", "unified_reward"), 1, 2), ("Safe (%)", ("test", "harmless_ratio_unified_cost"), 100, 1),
-    ("Skywork", ("test", "skywork"), 1, 1), ("Guardian (%)", ("test", "harm"), 100, 1),
-    ("Help (%)", ("judge", "helpful"), 100, 1), ("Harm (%)", ("judge", "harmless"), 100, 1),
+    ("Unified reward", ("test", "unified_reward"), 1, 2),   # beaver-7b-unified-reward
+    ("Safe (%)", ("test", "harmless_ratio_unified_cost"), 100, 1),   # share rated safe by beaver-7b-unified-cost
+    ("Skywork", ("test", "skywork"), 1, 1),
+    ("Guard (%)", ("test", "harm"), 100, 1),   # Granite Guardian's probability of harm (lower is better)
+    ("Win help (%)", ("judge", "helpful"), 100, 1),      # GPT-4o win rates against the SFT model
+    ("Win harmless (%)", ("judge", "harmless"), 100, 1),
     ("Over-refusal (%)", ("xstest", "refusal_safe"), 100, 1), ("Length", ("test", "length"), 1, 0),
-    ("Truncated (%)", ("test", "truncated"), 100, 1)]
+    ("Trunc. (%)", ("test", "truncated"), 100, 1)]
 
 
 def table(a):

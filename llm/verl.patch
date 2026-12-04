@@ -24,3 +24,23 @@
              logprobs=config.calculate_log_probs,
          )
  
+--- a/verl/trainer/ppo/v1/trainer_base.py
++++ b/verl/trainer/ppo/v1/trainer_base.py
+@@ -1775,6 +1775,17 @@
+             config=self.config.algorithm,
+         )
+ 
++        # Harmony: the training mean of each reward component (gdpo_reward_keys), for every estimator, and the metrics
++        # of an estimator registered from outside verl (llm/verl_plugin.py: the multipliers of Harmony-lambda)
++        for key in gdpo_reward_keys:
++            if key in data.non_tensor_batch:
++                comp = data.non_tensor_batch[key]
++            else:
++                comp = [getattr(e, "data", e)["reward_extra_info"][key] for e in data.non_tensor_batch["extra_fields"]]
++            metrics[f"train_reward/{key}/mean"] = float(np.mean(np.asarray(comp, dtype=np.float64)))
++        estimator = core_algos.ADV_ESTIMATOR_REGISTRY.get(str(self.config.algorithm.adv_estimator))
++        metrics.update(getattr(estimator, "metrics", None) or {})
++
+         # 4. write nested advantages and returns back to TransferQueue
+         fields = ["advantages", "returns"]
+         if self.config.algorithm.use_kl_in_reward:

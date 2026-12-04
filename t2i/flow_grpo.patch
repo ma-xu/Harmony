@@ -1,6 +1,15 @@
 --- a/scripts/train_sd3_fast.py
 +++ b/scripts/train_sd3_fast.py
-@@ -480,6 +480,13 @@
+@@ -368,6 +368,8 @@
+     if accelerator.is_main_process:
+         wandb.init(
+             project="flow_grpo",
++            name=config.run_name,  # Harmony: name and config, as DiffusionNFT does
++            config=config.to_dict(),
+         )
+         # accelerator.init_trackers(
+         #     project_name="flow-grpo",
+@@ -480,6 +482,13 @@
      reward_fn = getattr(flow_grpo.rewards, 'multi_score')(accelerator.device, config.reward_fn)
      eval_reward_fn = getattr(flow_grpo.rewards, 'multi_score')(accelerator.device, config.reward_fn)
  
@@ -14,7 +23,13 @@
      if config.prompt_fn == "general_ocr":
          train_dataset = TextPromptDataset(config.dataset, 'train')
          test_dataset = TextPromptDataset(config.dataset, 'test')
-@@ -610,11 +617,14 @@
+@@ -606,15 +615,19 @@
+     while True:
+         #################### EVAL ####################
+         pipeline.transformer.eval()
+-        if epoch % config.eval_freq == 0:
++        # Harmony: --config.eval_at_start=False skips the evaluation of the initial model (short test runs)
++        if epoch % config.eval_freq == 0 and (epoch > 0 or config.get("eval_at_start", True)):
              eval(pipeline, test_dataloader, text_encoders, tokenizers, config, accelerator, global_step, eval_reward_fn, executor, autocast, num_train_timesteps, ema, transformer_trainable_parameters)
          if epoch % config.save_freq == 0 and epoch > 0 and accelerator.is_main_process:
              save_ckpt(config.save_dir, transformer, global_step, accelerator, ema, transformer_trainable_parameters, config)
@@ -29,7 +44,7 @@
          for i in tqdm(
              range(config.sample.num_batches_per_epoch),
              desc=f"Epoch {epoch}: sampling",
-@@ -623,6 +633,7 @@
+@@ -623,6 +636,7 @@
          ):
              train_sampler.set_epoch(epoch * config.sample.num_batches_per_epoch + i)
              prompts, prompt_metadata = next(train_iter)
@@ -37,7 +52,7 @@
  
              prompt_embeds, pooled_prompt_embeds = compute_text_embeddings(
                  prompts, 
-@@ -762,7 +773,18 @@
+@@ -762,7 +776,22 @@
              )
  
          # per-prompt mean/std tracking
@@ -53,6 +68,10 @@
 +            advantages = np.repeat(advantages[:, None], num_train_timesteps, axis=1)
 +            if accelerator.is_main_process:
 +                wandb.log(mr_info, step=global_step)
++                # one line per iteration on the console: mean training rewards (training units), advantages, lambda
++                means = {k: float(np.mean(gathered_rewards[k])) for k in mr.rewards}
++                print(f"[multireward] iteration {epoch}: " + "  ".join(f"{k} {v:.4g}" for k, v in {**means, **mr_info}.items()),
++                      flush=True)
 +        elif config.per_prompt_stat_tracking:
              # gather the prompts across processes
              prompt_ids = accelerator.gather(samples["prompt_ids"]).cpu().numpy()

@@ -86,3 +86,20 @@ def test_every_preset_runs():
         rewards = REWARDS + ["harmless_reward"] if name == "harmony_lambda_safe" else REWARDS
         a, _ = MultiRewardAdvantage(cfg, rewards=rewards)(prompts, scores)
         assert a.shape == (len(prompts),) and np.isfinite(a).all()
+
+
+def test_rejects_bad_input():
+    """A mistyped config key, a target without its form, or scores of the wrong shape are errors, not silent changes."""
+    import pytest
+    prompts, scores = batch()
+    with pytest.raises(ValueError, match="unknown config key"):
+        MultiRewardAdvantage(dict(PRESETS["harmony"], target={"ocr": {"target": 0.9}}), rewards=REWARDS)
+    with pytest.raises(ValueError, match="must be"):
+        MultiRewardAdvantage(dict(method="harmony", targets={"ocr": {"rate": 0.9}}), rewards=REWARDS)
+    est = MultiRewardAdvantage(PRESETS["harmony"], rewards=REWARDS)
+    with pytest.raises(ValueError, match="shape"):
+        est(prompts, dict(scores, ocr=scores["ocr"][:-1]))
+    with pytest.raises(ValueError, match="one score per sample"):
+        est(prompts, dict(scores, ocr=np.stack([scores["ocr"], scores["ocr"] + 1], 1)))
+    per_step = dict(scores, ocr=np.repeat(scores["ocr"][:, None], 3, 1))   # one score repeated per timestep is fine
+    assert np.array_equal(est(prompts, per_step)[0], est(prompts, scores)[0])

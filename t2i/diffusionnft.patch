@@ -14,7 +14,17 @@
      # --- Resume from checkpoint ---
      first_epoch = 0
      global_step = 0
-@@ -586,6 +593,7 @@
+@@ -579,13 +586,16 @@
+         tgt_param.data.copy_(src_param.detach().data)
+         assert src_param is not tgt_param
+ 
+-    for epoch in range(first_epoch, config.num_epochs):
++    # Harmony: num_epochs iterations, then one more pass that only evaluates and saves the model after the last one
++    for epoch in range(first_epoch, config.num_epochs + (mr is not None)):
++        last = mr is not None and epoch == config.num_epochs
+         if hasattr(train_sampler, "set_epoch"):
+             train_sampler.set_epoch(epoch)
+ 
          # SAMPLING
          pipeline.transformer.eval()
          samples_data_list = []
@@ -22,7 +32,7 @@
  
          for i in tqdm(
              range(config.sample.num_batches_per_epoch),
-@@ -598,6 +606,7 @@
+@@ -598,6 +608,7 @@
                  train_sampler.set_epoch(epoch * config.sample.num_batches_per_epoch + i)
  
              prompts, prompt_metadata = next(train_iter)
@@ -30,7 +40,39 @@
  
              prompt_embeds, pooled_prompt_embeds = compute_text_embeddings(
                  prompts, text_encoders, tokenizers, max_sequence_length=128, device=device
-@@ -741,7 +750,16 @@
+@@ -606,7 +617,10 @@
+                 prompts, padding="max_length", max_length=256, truncation=True, return_tensors="pt"
+             ).input_ids.to(device)
+ 
+-            if i == 0 and epoch % config.eval_freq == 0 and not config.debug:
++            # Harmony: --config.eval_at_start=False skips the evaluation of the initial model (short test runs)
++            if i == 0 and epoch % config.eval_freq == 0 and not config.debug and (
++                epoch > 0 or config.get("eval_at_start", True)
++            ):
+                 eval_fn(
+                     pipeline,
+                     test_dataloader,
+@@ -636,6 +650,8 @@
+                     optimizer,
+                     scaler,
+                 )
++            if last:
++                break
+ 
+             transformer_ddp.module.set_adapter("old")
+             with torch_autocast(enabled=enable_amp, dtype=mixed_precision_dtype):
+@@ -675,6 +691,10 @@
+                     "rewards_future": rewards_future,  # Store future
+                 }
+             )
++        if last:
++            if world_size > 1:
++                dist.barrier()   # wait for the checkpoint of the main process
++            break
+ 
+         for sample_item in tqdm(
+             samples_data_list, desc="Waiting for rewards", disable=not is_main_process(rank), position=0
+@@ -741,7 +761,20 @@
                  step=global_step,
              )
  
@@ -44,6 +86,10 @@
 +            advantages = np.repeat(advantages[:, None], num_train_timesteps, axis=1)
 +            if is_main_process(rank):
 +                wandb.log(mr_info, step=global_step)
++                # one line per iteration on the console: mean training rewards (training units), advantages, lambda
++                means = {k: float(np.mean(gathered_rewards_dict[k])) for k in mr.rewards}
++                print(f"[multireward] iteration {epoch}: " + "  ".join(f"{k} {v:.4g}" for k, v in {**means, **mr_info}.items()),
++                      flush=True)
 +        elif config.per_prompt_stat_tracking:
              prompt_ids_all = gather_tensor_to_all(collated_samples["prompt_ids"], world_size)
              prompts_all_decoded = pipeline.tokenizer.batch_decode(

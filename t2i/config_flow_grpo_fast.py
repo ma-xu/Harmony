@@ -9,7 +9,8 @@ Flow-GRPO-Fast is the official recipe of each task (config/grpo.py: general_ocr_
 by which the official *_fast_nocfg recipes differ from their base recipes: no CFG, CPS sampling with noise 0.8,
 training on a random window of 3 SDE steps within the first 5 of 10, no KL, clip range 1e-5. There is no official
 fast recipe for text rendering, so the same changes are applied to general_ocr_sd3. Every iteration has
-48 prompts x 24 images and 2 gradient updates on any number of GPUs. Only config.multireward differs between methods.
+48 prompts x 24 images and 2 gradient updates, on 3, 4, 6, 8, 9, 12, 16, 18, 24, 32, ... GPUs (batch_layout). Only
+config.multireward differs between methods.
 """
 import importlib.machinery
 import importlib.util
@@ -44,7 +45,7 @@ def _load(name, path):
     return mod
 
 
-def batch_layout(n_gpus, groups=48, k=24, prefer=9):
+def batch_layout(n_gpus, groups=48, k=24, prefer=9, check=True):
     """Per-GPU batch b (at most the recipe's 9) such that every sampling round holds whole groups and an iteration
     is an even number of rounds (2 gradient updates)."""
     total = groups * k
@@ -52,11 +53,18 @@ def batch_layout(n_gpus, groups=48, k=24, prefer=9):
         per_round = n_gpus * b
         if per_round % k == 0 and total % per_round == 0 and (total // per_round) % 2 == 0:
             return b, total // per_round
-    raise ValueError(f"no batch layout for {n_gpus} GPUs")
+    if not check:
+        return None
+    ok = [str(n) for n in range(1, 97) if batch_layout(n, groups, k, prefer, check=False)]
+    raise ValueError(f"Flow-GRPO-Fast has no batch layout for {n_gpus} GPUs; use {', '.join(ok)}")
 
 
 def get_config(arg="ocr,harmony"):
     task, method = arg.split(",")
+    if task not in RECIPES:
+        raise ValueError(f"unknown task {task!r} (ocr | general)")
+    if method not in PRESETS:
+        raise ValueError(f"unknown method {method!r}; the presets of harmony/presets.py: {', '.join(PRESETS)}")
     grpo = _load("grpo_config", os.path.join(os.getcwd(), "config", "grpo.py"))
     config = getattr(grpo, RECIPES[task])()
     for key, v in FAST_NOCFG.items():
@@ -74,7 +82,9 @@ def get_config(arg="ocr,harmony"):
     config.prompt_fn = "general_ocr"
     config.num_epochs = ITERATIONS   # the patched loop stops after the evaluation at this iteration
     config.eval_freq = 20
+    config.eval_at_start = True   # --config.eval_at_start=False skips the evaluation of the initial model (tests)
     config.save_freq = 20
     config.save_dir = f"logs/{task}_{method}"
+    config.run_name = f"flow_grpo_fast_{task}_{method}"   # the script appends the start time
     config.multireward = ml_collections.ConfigDict(dict(PRESETS[method], rewards=REWARDS[task]))
     return config

@@ -22,10 +22,22 @@ def resolve_lora(spec):
     """Local directory, or <user>/<repo>/<subfolder> on the Hugging Face Hub."""
     if os.path.isdir(spec):
         return spec
-    from huggingface_hub import snapshot_download
     parts = spec.split("/")
+    if spec.startswith(("/", ".", "~")) or os.path.isdir(parts[0]):   # meant as a local path
+        parent = os.path.dirname(spec.rstrip("/"))
+        while parent and not os.path.isdir(parent):
+            parent = os.path.dirname(parent)
+        hint = f"; {parent} holds: {', '.join(sorted(os.listdir(parent))[:20])}" if parent else ""
+        raise SystemExit(f"--lora {spec}: no such directory{hint}")
+    from huggingface_hub import snapshot_download
     repo, sub = "/".join(parts[:2]), "/".join(parts[2:])
-    local = snapshot_download(repo, allow_patterns=[f"{sub}/*"] if sub else None)
+    try:
+        local = snapshot_download(repo, allow_patterns=[f"{sub}/*"] if sub else None)
+    except Exception as e:  # noqa: BLE001  (RepositoryNotFoundError, HTTP errors, ...)
+        raise SystemExit(f"--lora {spec}: not a local directory, and Hugging Face repo {repo} cannot be downloaded "
+                         f"({type(e).__name__}: {str(e).splitlines()[0]})")
+    if not os.path.isdir(os.path.join(local, sub)):
+        raise SystemExit(f"--lora {spec}: {repo} has no subfolder {sub!r}")
     return os.path.join(local, sub)
 
 
@@ -43,6 +55,7 @@ def main():
     ap.add_argument("--batch_size", type=int, default=16)
     ap.add_argument("--rank", type=int, default=0, help="render prompts[rank::world] (split one list over GPUs)")
     ap.add_argument("--world", type=int, default=1)
+    ap.add_argument("--skip_existing", action="store_true", help="keep the images already in --out (resume)")
     args = ap.parse_args()
 
     if args.prompt:
@@ -50,6 +63,14 @@ def main():
     else:
         with open(args.prompts) as f:
             prompts = [line.strip() for line in f if line.strip()]
+
+    os.makedirs(args.out, exist_ok=True)
+    mine = list(range(args.rank, len(prompts), args.world))
+    if args.skip_existing:
+        mine = [i for i in mine if not os.path.exists(os.path.join(args.out, f"{i:04d}.png"))]
+        if not mine:
+            print(f"{args.out}: every image exists")
+            return
 
     pipe = StableDiffusion3Pipeline.from_pretrained(args.model)   # fp32 transformer and VAE, fp16 text encoders
     for enc in (pipe.text_encoder, pipe.text_encoder_2, pipe.text_encoder_3):
@@ -59,8 +80,6 @@ def main():
     pipe.to("cuda")
     pipe.set_progress_bar_config(disable=True)
 
-    os.makedirs(args.out, exist_ok=True)
-    mine = list(range(args.rank, len(prompts), args.world))
     for a in range(0, len(mine), args.batch_size):
         idx = mine[a:a + args.batch_size]
         gens = [torch.Generator(device="cuda").manual_seed(args.seed + i) for i in idx]

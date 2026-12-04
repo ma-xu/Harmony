@@ -9,10 +9,10 @@ The other rewards run where they are used. What each stage needs:
 | Stage | Rewards | What you run | GPUs |
 |---|---|---|---|
 | Text-to-image training | OCR, PickScore, CLIPScore | nothing: the patched training code loads them, and their weights download on first use | the training GPUs (OCR on CPU) |
-| Text-to-image training | HPSv3 | `rewards/hpsv3_server.py` in its own environment, and `HPSV3_URL` for the trainer ([below](#hpsv3-as-a-service)) | extra GPUs, one server each |
+| Text-to-image training | HPSv3 | `rewards/hpsv3_server.py` in its own environment (`t2i/install.sh hpsv3`), and `HPSV3_URL` for the trainer ([below](#hpsv3-as-a-service)) | extra GPUs, one server each |
 | Text-to-image evaluation | the four training rewards | `t2i/score.py`, with the HPSv3 service running ([README](../README.md#text-to-image-evaluation)) | one GPU, plus HPSv3 |
 | Text-to-image evaluation | OCR-VL, ImageReward, Aesthetic, UnifiedReward | `t2i/eval/install.sh` once, then `t2i/eval/evaluate.sh` ([README](../README.md#text-to-image-evaluation)) | one GPU |
-| Language-model training | Safe RLHF's reward and cost models | `llm/rm_server.py`, and `RM_URL` for the trainer ([README](../README.md#language-model-training)) | two GPUs |
+| Language-model training | Safe RLHF's reward and cost models | `llm/rm_server.py`, and `RM_URL` for the trainer ([README](../README.md#language-model-training)) | two GPUs, shared with the training |
 | Language-model evaluation | six score models, GPT-4o judge | `llm/eval_safe.py score`, then `judge` ([README](../README.md#language-model-evaluation)) | one GPU; the judge calls the OpenAI API |
 
 Generating images or text with a released checkpoint needs no reward model.
@@ -24,10 +24,10 @@ Training rewards: all four for text rendering, the last three for general prompt
 
 | Name | Model | Score (training units) | Where it runs |
 |---|---|---|---|
-| `ocr` | PaddleOCR 2.9.1, English detection + recognition, no angle classifier, CPU | `1 - min(edit distance, len(t)) / len(t)`, where `t` is the text between the first pair of double quotes of the prompt; both lower-cased, spaces removed | in the training process (`flow_grpo/ocr.py`) |
+| `ocr` | PaddleOCR 2.9.1, English detection + recognition, no angle classifier, CPU | `1 - min(d, len(t)) / len(t)`, where `t` is the text between the first pair of double quotes of the prompt and `d` the edit distance between `t` and all the recognized text (0 when `t` appears in it); both lower-cased, spaces removed; a failed OCR call gives 0 | in the training process (`flow_grpo/ocr.py`) |
 | `pickscore` | `yuvalkirstain/PickScore_v1`, processor `laion/CLIP-ViT-H-14-laion2B-s32B-b79K` | `logit_scale * cos(text, image) / 26` | in the training process |
 | `clipscore` | `openai/clip-vit-large-patch14` | `logits_per_image / 30` | in the training process |
-| `hpsv3` | [HPSv3](https://github.com/MizzenAI/HPSv3) (Qwen2-VL-7B + reward head) | `mu`, the first output of the official `HPSv3RewardInferencer` (raw, about 0–16) | a separate service, `rewards/hpsv3_server.py` |
+| `hpsv3` | [HPSv3](https://github.com/MizzenAI/HPSv3) (Qwen2-VL-7B + reward head) | `mu`, the first output of the official `HPSv3RewardInferencer` (raw; batch means from about −4 to 16 in our runs) | a separate service, `rewards/hpsv3_server.py` |
 
 The tables of the paper report every reward in its raw units: PickScore × 26 and CLIPScore × 30 of the values above.
 `t2i/score.py` prints both.
@@ -38,11 +38,15 @@ HPSv3 pins `transformers==4.45.2`, while the training code uses 4.40.0, so it ru
 environment and the training processes call it over HTTP (`harmony/hpsv3_client.py`):
 
 ```bash
-python -m venv .venv-hpsv3
-.venv-hpsv3/bin/pip install hpsv3 matplotlib tensorboard      # the two extras are imported but not declared by hpsv3
-CUDA_VISIBLE_DEVICES=7 .venv-hpsv3/bin/python rewards/hpsv3_server.py --port 18109
+bash t2i/install.sh hpsv3                                        # envs/hpsv3, versions in requirements_hpsv3.txt
+CUDA_VISIBLE_DEVICES=7 envs/hpsv3/bin/python rewards/hpsv3_server.py --port 18109
+curl http://localhost:18109/health                               # {"ok": true} once loaded (2-4 minutes)
 export HPSV3_URL=http://<host>:18109,http://<host2>:18109       # on the training side; requests rotate over the list
 ```
+
+The environment pins PyTorch 2.6.0 (CUDA 12.6) and every other package: `pip install hpsv3` alone would install the
+newest PyTorch, a CUDA 13 build that needs an NVIDIA driver of version 580 or newer, and with PyTorch pinned, an old
+`datasets` that fails on import. `hpsv3` also uses `rich`, `matplotlib` and `tensorboard` without declaring them.
 
 The server scores one image per forward pass: the official model's memory grows faster than linearly with the batch
 (on an A100, 7 GB extra at batch 1, 44 GB at batch 4, out of memory at 8), and batched scores shift slightly with

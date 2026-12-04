@@ -3,25 +3,38 @@
 #
 #   bash t2i/eval/install.sh <vllm | paddle | imagereward | aesthetic | all> [ENV_ROOT]     (default ./envs)
 #
-#   vllm         UnifiedReward 2.0 and the VLM reader of OCR-VL (Qwen3-VL-8B): vLLM 0.30.0, Python 3.12
+#   vllm         UnifiedReward 2.0 and the VLM reader of OCR-VL (Qwen3-VL-8B): vLLM 0.30.0, Python 3.12. Its PyPI build
+#                uses PyTorch 2.13 with CUDA 13.0, which needs an NVIDIA driver >= 580; with an older driver, set
+#                VLLM_CUDA=129 for the CUDA 12.9 build of the same vLLM and PyTorch
 #   paddle       the PaddleOCR reader of OCR-VL (PP-OCRv5, GPU): paddlepaddle-gpu 3.4.0 (CUDA 12.9), PaddleOCR 3.7.0
 #   imagereward  ImageReward v1.0: image-reward 1.5, torch 2.6, transformers 4.40 (its BLIP code needs this version)
 #   aesthetic    Aesthetic Predictor V2.5 (SigLIP so400m): torch 2.6, transformers 4.46.3
 #
-# Needs uv (pip install uv). The four cannot share one environment: paddlepaddle-gpu and vLLM pin different CUDA
-# libraries, and ImageReward breaks on newer transformers.
+# Needs uv 0.7 or newer (pip install -U uv). The four cannot share one environment: paddlepaddle-gpu and vLLM pin
+# different CUDA libraries, and ImageReward breaks on newer transformers. The environments use uv's own CPython
+# (--managed-python): a system Python without its headers (no python3.12-dev) breaks the C code that Triton
+# compiles when vLLM starts (fatal error: Python.h: No such file or directory).
 set -euo pipefail
-NAME="$1"
+NAME="${1:?usage: bash t2i/eval/install.sh <vllm | paddle | imagereward | aesthetic | all> [ENV_ROOT]}"
 ROOT="${2:-envs}"
 mkdir -p "$ROOT"
-mk() { [ -x "$ROOT/eval-$1/bin/python" ] || uv venv --seed -q -p "$2" "$ROOT/eval-$1"; }
+mk() { [ -x "$ROOT/eval-$1/bin/python" ] || uv venv --seed -q --managed-python -p "$2" "$ROOT/eval-$1"; }
 pipi() { local e=$1; shift; uv pip install --python "$ROOT/eval-$e/bin/python" "$@"; }
 
 install() {
   case "$1" in
     vllm)
       mk vllm 3.12
-      pipi vllm "vllm==0.30.0" pillow numpy ;;
+      if [ "${VLLM_CUDA:-}" = 129 ]; then
+        # torchaudio and torchcodec too: vLLM imports both, and their PyPI builds need CUDA 13 libraries
+        # (libcudart.so.13, libnvrtc.so.13); torchcodec 0.16.0 is the newest CUDA 12.9 build (vLLM needs >= 0.14)
+        pipi vllm torch==2.13.0+cu129 torchvision==0.28.0+cu129 torchaudio==2.11.0+cu129 torchcodec==0.16.0+cu129 \
+             --index-url https://download.pytorch.org/whl/cu129
+        pipi vllm "vllm @ https://github.com/vllm-project/vllm/releases/download/v0.30.0/vllm-0.30.0+cu129-cp38-abi3-manylinux_2_28_x86_64.whl" \
+             pillow numpy
+      else
+        pipi vllm "vllm==0.30.0" pillow numpy
+      fi ;;
     paddle)
       mk paddle 3.12
       pipi paddle "paddlepaddle-gpu==3.4.0" --index-url https://www.paddlepaddle.org.cn/packages/stable/cu129/ \

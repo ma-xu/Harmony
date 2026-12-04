@@ -2,8 +2,8 @@
 
 HPSv3 pins transformers==4.45.2, which clashes with the training code, so it runs in its own environment:
 
-    python -m venv .venv-hpsv3 && .venv-hpsv3/bin/pip install hpsv3 matplotlib tensorboard
-    CUDA_VISIBLE_DEVICES=0 .venv-hpsv3/bin/python rewards/hpsv3_server.py --port 18109
+    bash t2i/install.sh hpsv3                     # envs/hpsv3: PyTorch 2.6.0, hpsv3 1.0.0 (rewards/requirements_hpsv3.txt)
+    CUDA_VISIBLE_DEVICES=0 envs/hpsv3/bin/python rewards/hpsv3_server.py --port 18109
 
     POST /score   {"prompts": [...], "images": [base64-encoded PNG, ...]}  ->  {"scores": [mu, ...]}
     GET  /health
