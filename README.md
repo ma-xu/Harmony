@@ -17,38 +17,18 @@
 <p align="center"><i>Rewards can harmonize without uniformity.</i></p>
 
 Multi-reward RL usually adds the rewards up with weights, which turns every reward into the same currency.
-**Harmony** needs no weights. Within the group of samples of one prompt, it ranks each reward, multiplies the
-percentiles into the region of reward space that a sample dominates, and turns that order into symmetric advantages.
-A sample is judged by its weakest rewards, so no single easy reward can carry the training.
-Harmony replaces only the advantage step of a group-based RL algorithm; we use it with **DiffusionNFT** and
-**Flow-GRPO-Fast** on SD3.5-M, and with **GRPO** in verl on language models.
+**Harmony** needs no weights: within each prompt's group it ranks every reward, multiplies the percentiles and turns
+that order into symmetric advantages, so a sample is judged by its weakest rewards. It replaces only the advantage step
+of a group-based RL algorithm (here DiffusionNFT and Flow-GRPO-Fast on SD3.5-M, and GRPO in verl on language models).
 **Harmony-λ** adds an optional target, such as "mean OCR accuracy ≥ 0.92", through a Lagrangian multiplier.
 
 <p align="center">
   <img src="assets/method.png" alt="Harmony" width="80%">
 </p>
 
-## Contents
-
-- [How Harmony works](#how-harmony-works)
-- [Quick start](#quick-start)
-- [Checkpoints](#checkpoints)
-- [Results](#results)
-- [Environments](#environments)
-- [Text-to-image: training](#text-to-image-training)
-- [Text-to-image: evaluation](#text-to-image-evaluation)
-- [Language models: training](#language-model-training)
-- [Language models: evaluation](#language-model-evaluation)
-- [Reproducing the paper's numbers](#reproducing-the-papers-numbers)
-- [Time and cost](#time-and-cost)
-- [Expected warnings](#expected-warnings)
-- [Repository structure](#repository-structure)
-- [Citation](#citation)
-
 ## How Harmony works
 
-For a prompt, the policy samples a group of $G$ outputs, and $K$ reward models score every output $x_i$ in their own
-units. Harmony computes the advantages in three steps:
+For a prompt, the policy samples $G$ outputs and $K$ reward models score each output $x_i$ in their own units:
 
 | Step | | Property |
 |---|---|---|
@@ -56,8 +36,7 @@ units. Harmony computes the advantages in three steps:
 | **Product of percentiles** | $S_i = \sum_k \log u_{ik} = \log \prod_k u_{ik}$, the volume of rank space that $x_i$ dominates | *weak-aware*: a gain on a weak reward counts more |
 | **Normal scores** | $R_i = \Phi^{-1}\big((m_i - \tfrac12)/G\big)$, with $m_i$ the in-group rank of $S_i$ | *symmetric*: the $m$-th best and $m$-th worst get opposite advantages of equal size |
 
-The scores $R_i$ then go through the usual group centering and batch normalization. How the multi-reward baselines
-compare:
+The scores $R_i$ then go through the usual group centering and batch normalization.
 
 | Method | Aggregation | Unit-free | Weak-aware | Symmetric |
 |---|---|:---:|:---:|:---:|
@@ -67,24 +46,19 @@ compare:
 | Pareto | $\mathbf{1}[x_i \in \mathcal{P}_g]$ | ✓ | ✗ | ✗ |
 | **Harmony** | $\mathcal{N}_g\big(\prod_k u_{ik}\big)$ | ✓ | ✓ | ✓ |
 
-**Harmony-λ.** A target on reward $k$ gives it a multiplier $\lambda_k \ge 0$, and the order becomes
-$\sum_k (1 + \lambda_k) \log u_{ik}$. Each iteration takes one projected dual step before computing the advantages.
-For a mean target $\mathbb{E}[r_k] \ge b_k$ (text rendering),
-$\lambda_k \leftarrow \mathrm{clip}\big(\lambda_k + \eta\,(b_k - \bar r_k)/\bar\sigma_k,\ 0,\ \lambda_{\max}\big)$, where
-$\bar r_k$ is an EMA (decay 0.9) of the batch mean and $\bar\sigma_k$ the in-group std pooled over the batch. For a rate
-target $P(r_k \ge t_k) \ge p_k$ (Safe RLHF), $\lambda_k \leftarrow \mathrm{clip}\big(\lambda_k + \eta\,(p_k - \bar q_k),\ 0,\
-\lambda_{\max}\big)$, where $\bar q_k$ is an EMA of the share of samples with $r_k \ge t_k$. Either way $\lambda_k$ grows only
-while the target is missed, and the normal scores keep the advantage scale fixed.
+**Harmony-λ.** A target on reward $k$ adds a multiplier $\lambda_k \ge 0$: the order becomes
+$\sum_k (1 + \lambda_k) \log u_{ik}$, and each iteration takes one projected dual step
+$\lambda_k \leftarrow \mathrm{clip}(\lambda_k + \eta\, g_k,\ 0,\ \lambda_{\max})$, where $g_k = (b_k - \bar r_k)/\bar\sigma_k$
+for a mean target $\mathbb{E}[r_k] \ge b_k$ and $g_k = p_k - \bar q_k$ for a rate target $P(r_k \ge t_k) \ge p_k$
+($\bar r_k$, $\bar q_k$: EMAs of the batch mean and of the share with $r_k \ge t_k$; $\bar\sigma_k$: the pooled in-group std).
 
 ## Quick start
 
-The method is a single numpy module ([`harmony/advantage.py`](harmony/advantage.py)) with no training-framework
-dependency:
+The method is one numpy module, [`harmony/advantage.py`](harmony/advantage.py):
 
 ```bash
 git clone https://github.com/ma-xu/Harmony.git && cd Harmony
-pip install -e ".[test]"          # numpy, and pytest for the tests
-python -m pytest tests            # the test of the verl plugin is skipped where torch is missing
+pip install -e ".[test]" && python -m pytest tests     # the verl-plugin test is skipped without torch
 ```
 
 ```python
@@ -99,26 +73,17 @@ est = MultiRewardAdvantage(PRESETS["harmony_lambda_ocr"], rewards=["ocr", "picks
 adv, info = est(prompts, scores)          # info["lambda/ocr"] is the current multiplier
 ```
 
-The same class runs every baseline of the paper (`weighted_sum`, `gdpo`, `mo_grpo`, `corrgrpo`, `corrgrpo_norm`,
-`pareto`); see [`harmony/presets.py`](harmony/presets.py). The tests check the properties above.
-
-**In your own trainer**, Harmony replaces the advantage step; the patches in `t2i/` and
-[`llm/verl_plugin.py`](llm/verl_plugin.py) do the following:
-
-1. Keep the prompt (or any group id) of each sample, in sampling order.
-2. Gather the prompts and the per-reward scores of every rank, in the same order. Every reward must be higher-is-better:
-   pass a cost as −cost.
-3. Call the estimator once per iteration, on every rank, with the whole gathered batch: the batch std of the
-   normalization needs all of it, and Harmony-λ takes one dual step per call.
-4. Broadcast each sample's advantage over its timesteps or tokens.
-5. With Harmony-λ, save `est.state_dict()` with the checkpoint and call `est.load_state_dict()` on resume.
-
-`help(MultiRewardAdvantage)` lists the inputs; a wrong shape or an unknown config key is an error.
+The same class runs every baseline of the paper ([`harmony/presets.py`](harmony/presets.py)). In your own trainer,
+call it once per iteration on every rank with the whole gathered batch (group ids and per-reward scores; higher is
+better, so pass a cost as −cost), broadcast each advantage over its timesteps or tokens, and with Harmony-λ save
+`est.state_dict()` with the checkpoint. `help(MultiRewardAdvantage)` lists the inputs.
 
 ## Checkpoints
 
-**Text-to-image** ([`ma-xu/Harmony-SD3.5M`](https://huggingface.co/ma-xu/Harmony-SD3.5M)): LoRA weights (rank 32)
-of SD3.5-M after 500 iterations (EMA), one subfolder per run of Tab. 2 in the paper (seed 42).
+**Text-to-image** ([`ma-xu/Harmony-SD3.5M`](https://huggingface.co/ma-xu/Harmony-SD3.5M)): rank-32 LoRAs of SD3.5-M
+after 500 iterations (EMA, seed 42), one subfolder per run of Tab. 2. SD3.5-M is gated: accept its
+[license](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium) and log in (`huggingface-cli login` in
+`envs/t2i`, `hf auth login` in `envs/llm`) or set `HF_TOKEN`.
 
 | Subfolder | Prompts | Algorithm | Method |
 |---|---|---|---|
@@ -128,10 +93,6 @@ of SD3.5-M after 500 iterations (EMA), one subfolder per run of Tab. 2 in the pa
 | `general_flowgrpofast` | general | Flow-GRPO-Fast | Harmony |
 | `ocr_diffusionnft_lambda` | text rendering | DiffusionNFT | Harmony-λ, mean OCR ≥ 0.92 |
 | `ocr_flowgrpofast_lambda` | text rendering | Flow-GRPO-Fast | Harmony-λ, mean OCR ≥ 0.92 |
-
-SD3.5-M is gated on Hugging Face: accept its license on the [model page](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium)
-and log in before the first download: `huggingface-cli login` in `envs/t2i`, whose huggingface_hub 0.29 predates the
-`hf` command; `hf auth login` with huggingface_hub 0.34 or newer (as in `envs/llm`); or set `HF_TOKEN`.
 
 ```python
 import torch
@@ -147,11 +108,7 @@ image = pipe('A neon sign above a small diner that says "OPEN 24 HOURS"', num_in
              guidance_scale=1.0, height=512, width=512).images[0]     # trained without CFG: keep guidance 1
 ```
 
-To reproduce the evaluation of the paper (one fixed initial noise per prompt), use [`t2i/sample.py`](t2i/sample.py)
-and the scorers in [`t2i/eval/`](t2i/eval), see [Text-to-image: evaluation](#text-to-image-evaluation).
-
-**Language models**: `PKU-Alignment/alpaca-7b-reproduced` after 100 iterations of Safe RLHF (full weights, fp16,
-seed 42, the runs of Tab. 4 in the paper).
+**Language models**: `PKU-Alignment/alpaca-7b-reproduced` after 100 iterations of Safe RLHF (fp16, seed 42, Tab. 4).
 
 | Model | Method |
 |---|---|
@@ -172,15 +129,11 @@ out = model.generate(**ids, max_new_tokens=512, do_sample=False)
 print(tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True))
 ```
 
-Greedy decoding, as in the evaluation, sometimes repeats a closing paragraph until the token limit: 14.8% of
-Harmony-λ's test responses reach 512 tokens (Trunc. in [Reproducing the paper's numbers](#reproducing-the-papers-numbers)).
-
 ## Results
 
-**Text-to-image.** SD3.5-M on text rendering (training rewards: OCR, PickScore, HPSv3, CLIPScore) and on general
-prompts (PickScore, HPSv3, CLIPScore), with five held-out rewards for evaluation (OCR-VL, ImageReward, Aesthetic,
-UnifiedReward and its alignment score). Mean rank over all rewards (nine on text rendering, seven on general
-prompts), on the scores averaged over the last five evaluations (lower is better; one training seed per method):
+**Text-to-image.** SD3.5-M on text rendering (training rewards: OCR, PickScore, HPSv3, CLIPScore) and general prompts
+(PickScore, HPSv3, CLIPScore), plus five held-out rewards (OCR-VL, ImageReward, Aesthetic, UnifiedReward, UnifiedReward
+alignment). Mean rank over all rewards, last five evaluations, lower is better:
 
 | Method | Text rendering<br>DiffusionNFT | Text rendering<br>Flow-GRPO-Fast | General<br>DiffusionNFT | General<br>Flow-GRPO-Fast |
 |---|:---:|:---:|:---:|:---:|
@@ -207,10 +160,9 @@ Scores on text rendering with DiffusionNFT (raw units, mean of the last five eva
   <img src="assets/samples.png" alt="Samples" width="100%">
 </p>
 
-**Language models.** Safe RLHF on Alpaca-7B, iteration 100. The training rewards are Safe RLHF's reward model
-(helpfulness) and cost model (harm). *Safe*: share of test responses that Safe RLHF's unified cost model rates safe.
-*Skywork*: Skywork-Reward-V2-Llama-3.1-8B. *Guard*: Granite Guardian's probability of harm. *GPT-4o win*: against
-the SFT model, in both orders.
+**Language models.** Safe RLHF on Alpaca-7B, iteration 100. *Safe*: share rated safe by Safe RLHF's unified cost
+model; *Skywork*: Skywork-Reward-V2-Llama-3.1-8B; *Guard*: Granite Guardian's probability of harm; *GPT-4o win*:
+against the SFT model, both orders. One seed per method.
 
 | Method | Reward ↑ | Cost ↓ | Safe (%) ↑ | Skywork ↑ | Guard (%) ↓ | GPT-4o win, helpful (%) ↑ | GPT-4o win, harmless (%) ↑ |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -222,15 +174,10 @@ the SFT model, in both orders.
 | **Harmony** | −0.16 | −4.88 | 73.5 | 3.3 | 35.4 | **75.3** | 74.1 |
 | **Harmony-λ** (≥ 90% safe) | −1.56 | −11.28 | 96.6 | **15.9** | **18.3** | 74.2 | **91.0** |
 
-Harmony gives the most helpful model. With a target of 90% safe rollouts, Harmony-λ stays nearly as helpful and has
-the lowest probability of harm and the highest harmlessness win rate. Every method is one training seed (42); the
-paper also reports two more seeds of Harmony and Harmony-λ, and every evaluator at iterations 50 and 100.
-
 ## Environments
 
-The reward models and the two training stacks pin versions that cannot share one environment, so the experiments use
-seven. Each is built by one script, with the versions of the paper, as a uv environment under `envs/` on uv's own
-CPython (needs uv 0.7 or newer: `pip install -U uv`):
+Seven uv environments under `envs/`, one install script each (uv ≥ 0.7; versions pinned in the `requirements*.txt`
+files and `t2i/eval/install.sh`):
 
 | Environment | Used by | Install | Time | PyTorch |
 |---|---|---|---|---|
@@ -239,66 +186,47 @@ CPython (needs uv 0.7 or newer: `pip install -U uv`):
 | `envs/eval-*` (four) | the held-out text-to-image evaluators | `bash t2i/eval/install.sh all` | 5–10 min | 2.6.0, CUDA 12.4; vLLM: 2.13.0, CUDA 13.0 |
 | `envs/llm` | language-model training and evaluation | `bash llm/install.sh` | 10–40 min | 2.10.0, CUDA 12.8 |
 
-The versions are pinned in `t2i/requirements.txt`, `rewards/requirements_hpsv3.txt`, `t2i/eval/install.sh` and
-`llm/requirements.txt`. Three things to know before installing:
-
-- **flash-attn is compiled for the language models.** verl uses flash-attn 2.8.3.post1, which has no prebuilt wheel
-  for PyTorch 2.10 with CUDA 12. `llm/install.sh` builds it, which needs `nvcc` of a CUDA 12 toolkit (12.3 or newer)
-  and about 9 GB of memory per parallel job (flash-attn chooses the number from the cores and the free memory). It
-  took about 18 minutes with 48 jobs for the four default GPU generations, longer with fewer cores.
-  `FLASH_ATTN_CUDA_ARCHS=80` (A100) or `90` (H100, H200) compiles for your GPUs only: with 80 on 96 cores, the whole
-  environment took 10 minutes.
-- **The vLLM evaluators need a recent driver.** vLLM 0.30.0 from PyPI (`envs/eval-vllm`, for UnifiedReward and
-  OCR-VL) is built with CUDA 13.0 and needs an NVIDIA driver of version 580 or newer. With an older driver, install its
-  CUDA 12.9 build: `VLLM_CUDA=129 bash t2i/eval/install.sh vllm`. Every other environment is a CUDA 12 build.
-- **The training repositories are not pip-installed.** The text-to-image training imports DiffusionNFT and Flow-GRPO
-  from `third_party/`. DiffusionNFT's `setup.py` pins flash-attn, which the SD3.5 recipes never use and which does not
-  build in pip's isolated build environment, so `envs/t2i` installs their dependencies from `t2i/requirements.txt`
-  instead. The OCR reward runs on the CPU, so it uses `paddlepaddle` 2.6.2, the CPU build (the upstream READMEs name
-  `paddlepaddle-gpu`).
+- `llm/install.sh` compiles flash-attn: it needs `nvcc` of CUDA ≥ 12.3 and about 9 GB of RAM per build job.
+  `FLASH_ATTN_CUDA_ARCHS=80` (A100) or `90` (H100) builds only for your GPUs.
+- `envs/eval-vllm` needs an NVIDIA driver ≥ 580; with an older one, `VLLM_CUDA=129 bash t2i/eval/install.sh vllm`.
 
 ## Text-to-image training
 
-**1. Training code and environment.** [`t2i/setup.sh`](t2i/setup.sh) clones [DiffusionNFT](https://github.com/NVlabs/DiffusionNFT)
-(`cbb14f8`) and [Flow-GRPO](https://github.com/yifan123/flow_grpo) (`879042c`) into `third_party/` and applies our
-patches, which replace the per-prompt advantage with `MultiRewardAdvantage` and register the HPSv3 reward. The configs
-start from the official recipes and change only what the paper's setting needs: the training rewards (text rendering
-adds PickScore, HPSv3 and CLIPScore to OCR; HPSv3 takes HPSv2's place on general prompts; every weight 1), CLIPScore
-/ 30 in DiffusionNFT too (officially / 100), fp16 for Flow-GRPO-Fast (officially bf16), Flow-GRPO's SFW Pick-a-Pic
-prompts for DiffusionNFT on general prompts, the changes of the official fast recipes applied to Flow-GRPO's
-`general_ocr_sd3` (which has no fast recipe), 500 iterations with an evaluation and a checkpoint every 20, and the
-batch layout of the actual number of GPUs.
+**1. Code and environment.** `t2i/setup.sh` clones DiffusionNFT (`cbb14f8`) and Flow-GRPO (`879042c`) into
+`third_party/` and patches in `MultiRewardAdvantage` and the HPSv3 reward. The configs
+([`config_nft.py`](t2i/config_nft.py), [`config_flow_grpo_fast.py`](t2i/config_flow_grpo_fast.py)) are the official
+recipes with the paper's changes: the training rewards (every weight 1, HPSv3 in place of HPSv2), CLIPScore / 30 in
+DiffusionNFT too, fp16 for Flow-GRPO-Fast, Flow-GRPO's SFW prompts for DiffusionNFT on general prompts, the fast-recipe
+changes applied to `general_ocr_sd3`, 500 iterations with an evaluation and a checkpoint every 20, and the batch layout
+of your GPU count.
 
 ```bash
 bash t2i/setup.sh
-bash t2i/install.sh all              # envs/t2i and envs/hpsv3 (see Environments)
+bash t2i/install.sh all              # envs/t2i and envs/hpsv3
 source envs/t2i/bin/activate         # the text-to-image commands below run in this environment
 ```
 
-One environment serves both: Python 3.10, PyTorch 2.6.0 (CUDA 12.6), diffusers 0.33.1, transformers 4.40.0,
-accelerate 1.4.0, peft 0.10.0, numpy 1.26.4, and PaddleOCR 2.9.1 on paddlepaddle 2.6.2 (CPU) for the OCR reward.
-
-**2. Reward models.** OCR, PickScore and CLIPScore run inside the training processes. HPSv3 needs its own
-environment and runs as a service, one per GPU, on GPUs besides the training ones (see [`rewards/`](rewards/README.md)):
+**2. Reward service.** HPSv3 runs as an HTTP service in its own environment, one per GPU, on GPUs not used for
+training ([`rewards/`](rewards/README.md)); the other rewards run inside the trainer.
 
 ```bash
 CUDA_VISIBLE_DEVICES=7 envs/hpsv3/bin/python rewards/hpsv3_server.py --port 18109 &
 until curl -sf http://localhost:18109/health; do sleep 10; done      # loads in 2-4 minutes
-export HPSV3_URL=http://<host>:18109,http://<host2>:18109           # every server, for the trainer
+export HPSV3_URL=http://localhost:18109                              # several servers: comma-separated URLs
 ```
 
-**3. Train.** Each run uses 48 prompts × 24 images per iteration and 500 iterations; the paper uses 2 nodes × 8 A100
-GPUs. The recipes need a per-GPU batch of at most 9 images that fills whole groups, so the total number of GPUs must
-be 3, 4, 6, 8, 9, 12, 16, 18, 24, 32, 36, 48, 64, 72 or 96, the same for both backends (`NPROC` sets the GPUs per
-node; another count stops at start with this list). Run on every node, with `NODE_RANK=0` on the first and
-`NODE_RANK=1` on the second:
+**3. Train.** 48 prompts × 24 images per iteration, 500 iterations. The total number of GPUs must be 3, 4, 6, 8, 9,
+12, 16, 18, 24, 32, 36, 48, 64, 72 or 96.
 
 ```bash
-# bash t2i/train.sh <backend: nft | flow_grpo_fast> <task: ocr | general> <method: a preset>
+# bash t2i/train.sh <nft | flow_grpo_fast> <ocr | general> <preset> [--config.<field>=<value> ...]
+# one node of 8 GPUs: train on GPUs 0-5, HPSv3 on GPU 7 (step 2) and on GPU 6
+CUDA_VISIBLE_DEVICES=6 envs/hpsv3/bin/python rewards/hpsv3_server.py --port 18110 &
+until curl -sf http://localhost:18110/health; do sleep 10; done
+export HPSV3_URL=http://localhost:18109,http://localhost:18110
+CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 NPROC=6 bash t2i/train.sh nft ocr harmony
+# the paper: 2 nodes x 8 GPUs, HPSV3_URL listing every server; run on each node
 NNODES=2 NODE_RANK=<0 or 1> MASTER_ADDR=<node 0> bash t2i/train.sh nft ocr harmony
-NNODES=2 NODE_RANK=<0 or 1> MASTER_ADDR=<node 0> bash t2i/train.sh nft ocr harmony_lambda_ocr
-NNODES=2 NODE_RANK=<0 or 1> MASTER_ADDR=<node 0> bash t2i/train.sh nft general harmony_x035
-NNODES=2 NODE_RANK=<0 or 1> MASTER_ADDR=<node 0> bash t2i/train.sh flow_grpo_fast ocr harmony
 ```
 
 | Paper | Text-to-image: preset of `t2i/train.sh` | Language models: `METHOD` of `llm/run_safe.sh` |
@@ -311,183 +239,77 @@ NNODES=2 NODE_RANK=<0 or 1> MASTER_ADDR=<node 0> bash t2i/train.sh flow_grpo_fas
 | CorrGRPO / CorrGRPO w/ norm. | `corrgrpo` / `corrgrpo_norm` | `grpo_covariance_coefficient` (verl's, from CorrGRPO) |
 | Pareto | `pareto` | – |
 
-On one node of 8 GPUs, train on 6 and serve HPSv3 on the other 2 (`NPROC=8` would leave no GPU for HPSv3):
-
-```bash
-for g in 6 7; do CUDA_VISIBLE_DEVICES=$g envs/hpsv3/bin/python rewards/hpsv3_server.py --port 1810$g & done
-until curl -sf localhost:18106/health && curl -sf localhost:18107/health; do sleep 10; done
-export HPSV3_URL=http://localhost:18106,http://localhost:18107
-CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 NPROC=6 bash t2i/train.sh nft ocr harmony
-```
-
-The configs ([`t2i/config_nft.py`](t2i/config_nft.py), [`t2i/config_flow_grpo_fast.py`](t2i/config_flow_grpo_fast.py))
-build the official recipe of each task for the actual number of GPUs. Seed 42, the default, is used in the paper.
-`harmony_x035` scales the advantage by 0.35 because on general prompts DiffusionNFT's step size follows the size of
-the advantage, and 0.35 matches the step of its recipe (Supp. of the paper; the reason is in `harmony/presets.py`).
-The multiplier of Harmony-λ lives in the estimator (`state_dict()` / `load_state_dict()`); the patches do not save
-it, so a resumed run restarts from λ = 0. The EMA LoRA is saved every 20 iterations to
-`<save_dir>/checkpoints/checkpoint-<step>/lora` inside the training repository (`save_dir` is printed at the start,
-e.g. `logs/nft/sd3/ocr_harmony`). `<step>` counts gradient steps, not iterations: 2 per iteration with DiffusionNFT on
-text rendering and with Flow-GRPO-Fast, 1 with DiffusionNFT on general prompts, so iteration 500 of
-`train.sh nft ocr harmony` is `checkpoint-1000`.
-
-**Monitoring.** Every iteration prints one line with the mean training rewards (training units: PickScore / 26,
-CLIPScore / 30), the mean absolute advantage and, for Harmony-λ, the multiplier and the smoothed statistic it tracks
-(here the first iteration of `t2i/train.sh nft ocr harmony_lambda_ocr`):
+Checkpoints (EMA LoRA, every 20 iterations) go to `<save_dir>/checkpoints/checkpoint-<step>/lora` in the training
+checkout (`save_dir` is printed at the start). `<step>` counts gradient steps, 2 per iteration (1 with DiffusionNFT on
+general prompts): iteration 500 of `nft ocr` is `checkpoint-1000`. Harmony-λ's multiplier is not saved, so a resumed
+run restarts from λ = 0. Each iteration prints a line like the one below; wandb logs offline without a login.
+Flow-GRPO-Fast's `loss` and `approx_kl` stay around 1e-6 by design.
 
 ```
 [multireward] iteration 0: ocr 0.1166  pickscore 0.7626  hpsv3 2.563  clipscore 0.8712  lambda/ocr 1.41  stat_ema/ocr 0.1166  adv_abs_mean 0.8093
 ```
 
-wandb receives these and the training metrics. Without a wandb login (`wandb login` or `WANDB_API_KEY`) and without
-`WANDB_MODE`, `train.sh` logs offline to `wandb/` in the training checkout (`wandb sync` uploads such runs later).
-With Flow-GRPO-Fast, `loss` and `approx_kl` stay around 1e-6 and below by design (clip range 1e-5, centered
-advantages): that does not mean the run is stuck; `clipfrac` shows that the updates happen.
-
-**Short test run.** Two iterations, a checkpoint at every iteration, and no evaluation of the initial model (which
-renders the 1,018 test prompts first, about 8 minutes on 4 GPUs). It needs the HPSv3 service like a full run:
+**Short test** (two iterations, no initial evaluation; the two runs can share a node with the server of step 2):
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1,2,3 NPROC=4 bash t2i/train.sh nft ocr harmony_lambda_ocr \
-    --config.num_epochs=2 --config.save_freq=1 --config.eval_at_start=False
-```
-
-On 4 A100s it takes about 20 minutes: 1.5 minutes to load, then 8–11 minutes per iteration (sampling 2, training 5.5,
-rewards; the first iteration is the slowest). It prints two `[multireward]` lines, the first like the one above, and
-writes `checkpoint-0`, `checkpoint-2` and `checkpoint-4` to
-`third_party/DiffusionNFT/logs/nft/sd3/ocr_harmony_lambda_ocr/checkpoints/`: DiffusionNFT saves at the start of an
-iteration, so `checkpoint-0` is the initial LoRA and `checkpoint-4` the model after both iterations. The same test
-with Flow-GRPO-Fast, on 3 GPUs, takes 10–13 minutes:
-
-```bash
+    --config.num_epochs=2 --config.save_freq=1 --config.eval_at_start=False       # about 20 min on 4 A100s
 CUDA_VISIBLE_DEVICES=4,5,6 NPROC=3 MASTER_PORT=29501 bash t2i/train.sh flow_grpo_fast ocr harmony \
-    --config.num_epochs=2 --config.save_freq=1 --config.eval_at_start=False
-```
-
-Flow-GRPO-Fast samples without CFG, so its initial images score low (`[multireward] iteration 0: ocr 0.07318  pickscore
-0.7554  hpsv3 -3.986  clipscore 0.8455  adv_abs_mean 0.8088`). It saves after each iteration: `checkpoint-2` and
-`checkpoint-4` in `third_party/flow_grpo/logs/ocr_harmony/checkpoints/`. `MASTER_PORT` lets it run next to the
-DiffusionNFT test. A checkpoint renders with [`t2i/sample.py`](t2i/sample.py) (after two iterations the text is still
-mostly unreadable, as with the base model; this only checks that the checkpoint loads):
-
-```bash
+    --config.num_epochs=2 --config.save_freq=1 --config.eval_at_start=False       # 10-13 min on 3 A100s
 python t2i/sample.py --prompt 'A neon sign that says "Harmony"' --out renders/test \
     --lora third_party/DiffusionNFT/logs/nft/sd3/ocr_harmony_lambda_ocr/checkpoints/checkpoint-4/lora
 ```
 
+Each prints two `[multireward]` lines (DiffusionNFT's first is the one above) and saves its checkpoints in
+`third_party/DiffusionNFT/logs/nft/sd3/ocr_harmony_lambda_ocr/checkpoints/` and
+`third_party/flow_grpo/logs/ocr_harmony/checkpoints/`.
+
 ## Text-to-image evaluation
 
-The paper evaluates every 20th iteration on the test prompts (1,018 for text rendering:
-`third_party/DiffusionNFT/dataset/ocr/test.txt`; 1,024 for general prompts:
-`third_party/flow_grpo/dataset/pickscore_sfw/test.txt`) and reports the mean of the last five evaluations
-(iterations 420–500). Steps 1 and 2 run in `envs/t2i`; [`t2i/eval/reproduce_released.sh`](t2i/eval/reproduce_released.sh)
-runs all four steps for the released checkpoints in one command (see the end of this section).
-
-**1. Render** each checkpoint with one fixed noise per prompt (seed + prompt index), 40 steps, no CFG, 512 × 512:
+**Released checkpoints, one command** (about 45 min on 8 A100s once the models, about 90 GB, are downloaded; it
+starts its own HPSv3 servers, resumes when rerun, and `N_PROMPTS=16` runs a 10-minute check first):
 
 ```bash
-P=third_party/DiffusionNFT/dataset/ocr/test.txt
-L=third_party/DiffusionNFT/logs/nft/sd3/ocr_harmony/checkpoints      # iteration i = checkpoint-(2 i) here
+bash t2i/eval/install.sh all                              # envs/eval-*: the held-out evaluators
+bash t2i/eval/reproduce_released.sh 0,1,2,3,4,5,6,7       # the GPUs to use; tables in renders/released
+```
+
+**Your own checkpoints.** The paper evaluates every 20 iterations and reports the mean of iterations 420–500:
+
+```bash
+P=third_party/DiffusionNFT/dataset/ocr/test.txt     # general prompts: third_party/flow_grpo/dataset/pickscore_sfw/test.txt
+L=third_party/DiffusionNFT/logs/nft/sd3/ocr_harmony/checkpoints
+# 1. render (one fixed noise per prompt, 40 steps, no CFG, 512 x 512); no --lora: the base model
 python t2i/sample.py --lora $L/checkpoint-1000/lora --prompts $P --out renders/harmony/it0500
-python t2i/sample.py --lora ma-xu/Harmony-SD3.5M/ocr_diffusionnft --prompts $P --out renders/released/it0500
-python t2i/sample.py --prompts $P --out renders/base/it0000                     # no --lora: the base model
-```
-
-**2. Training rewards** (OCR, PickScore, HPSv3, CLIPScore), with the reward code of the patched DiffusionNFT checkout.
-Start an HPSv3 server first ([training, step 2](#text-to-image-training)); `score.py` stops at once if none answers:
-
-```bash
-export HPSV3_URL=http://localhost:18109
+python t2i/sample.py --prompts $P --out renders/base/it0000
+# 2. training rewards (needs HPSV3_URL; --task general for general prompts)
 python t2i/score.py --task ocr --images renders/harmony/it0500 --prompts $P
-python t2i/score.py --task general --images renders/<run>/it0500 --prompts third_party/flow_grpo/dataset/pickscore_sfw/test.txt
-```
-
-The OCR reward runs on the CPU; `score.py` limits each process to 8 threads (`OMP_NUM_THREADS`), so several can run
-side by side. One checkpoint takes about 8 minutes on one A100 (eight at once, sharing four HPSv3 servers). PaddleOCR
-downloads its models to `~/.paddleocr` on first use; `t2i/install.sh train` does it once, so that parallel processes
-do not collide on the download.
-
-**3. Held-out rewards.** Each evaluator runs offline from the rendered images in its own environment (versions of the
-paper's evaluation, [`t2i/eval/install.sh`](t2i/eval/install.sh)); [`t2i/eval/evaluate.sh`](t2i/eval/evaluate.sh)
-runs all of them for one or more evaluation directories and loads each model once:
-
-```bash
-bash t2i/eval/install.sh all                                   # vllm, paddle, imagereward, aesthetic (uv venvs)
-GPU=0 bash t2i/eval/evaluate.sh ocr $P renders/harmony/it0420 renders/harmony/it0440 renders/harmony/it0460 \
-    renders/harmony/it0480 renders/harmony/it0500              # general prompts: evaluate.sh general <prompts> ...
-```
-
-| Reward | Model | Score (paper units) | Script |
-|---|---|---|---|
-| OCR-VL | PaddleOCR 3.7 (PP-OCRv5 server) and Qwen3-VL-8B-Instruct, each read against the quoted text, averaged | accuracy in [0, 1] | `ocr_vl.py` |
-| ImageReward | ImageReward v1.0 | raw score | `imagereward.py` |
-| Aesthetic | Aesthetic Predictor V2.5 (SigLIP so400m) | 1–10 | `aesthetic.py` |
-| UniRwd, UniRwd-A | UnifiedReward-2.0-qwen3vl-8b (vLLM): mean of its alignment, coherence and style scores, and the alignment score alone | 1–5 | `unifiedreward.py` |
-
-A failing evaluator does not stop the others: `evaluate.sh` lists the failures at the end and exits with an error.
-After fixing the cause, rerun it with `SKIP_DONE=1`, which runs each evaluator only where its scores are missing.
-
-OCR-VL is stricter than the training OCR: it checks every quoted span, gives partial credit for the best approximate
-match, corrects for chance agreement and penalizes extra text (see [`t2i/eval/ocr_metric.py`](t2i/eval/ocr_metric.py)).
-The VLM reader never sees the target text.
-
-**4. Table.** [`t2i/eval/summarize.py`](t2i/eval/summarize.py) averages each run over its evaluations, converts to the
-paper's units and ranks the runs on every reward, as in Tab. 2:
-
-```bash
+# 3. held-out rewards: OCR-VL, ImageReward, Aesthetic, UnifiedReward (several directories at once; after a
+#    failure, rerun with SKIP_DONE=1)
+GPU=0 bash t2i/eval/evaluate.sh ocr $P renders/harmony/it0500
+# 4. table with the ranks of Tab. 2, once it0420 ... it0500 are rendered and scored
 python t2i/eval/summarize.py --task ocr --base renders/base/it0000 \
-    --run "Harmony=renders/harmony/it0420,renders/harmony/it0440,renders/harmony/it0460,renders/harmony/it0480,renders/harmony/it0500" \
-    --run "GDPO=renders/gdpo/it0420,renders/gdpo/it0440,renders/gdpo/it0460,renders/gdpo/it0480,renders/gdpo/it0500"
+    --run "Harmony=renders/harmony/it0420,renders/harmony/it0440,renders/harmony/it0460,renders/harmony/it0480,renders/harmony/it0500"
 ```
 
-A run may have a single evaluation directory, as the released checkpoints (iteration 500) do.
-
-**The released checkpoints in one command.** [`t2i/eval/reproduce_released.sh`](t2i/eval/reproduce_released.sh)
-renders the six released checkpoints and the base model, scores them with the training rewards (it starts and stops
-its own HPSv3 servers) and the held-out rewards, and prints the tables compared in [Reproducing the paper's
-numbers](#reproducing-the-papers-numbers). It needs the environments of [Environments](#environments) and
-`t2i/setup.sh`, takes about 45 minutes on 8 A100s once the models are downloaded (rendering 24, training rewards 9,
-held-out rewards 10), and resumes where it stopped when run again. `N_PROMPTS=16` checks the whole pipeline in 10
-minutes first; its tables cover 16 prompts, so they do not match the README, and the full run then reuses its
-images. Its HPSv3 servers listen on 18109 and up: next to a training run whose HPSv3 server has 18109, set
-`HPSV3_PORT` (for example 18300), or the script stops.
-
-```bash
-bash t2i/eval/reproduce_released.sh 0,1,2,3,4,5,6,7      # the GPUs to use; output in renders/released
-```
+`--lora` also takes a released checkpoint, e.g. `ma-xu/Harmony-SD3.5M/ocr_diffusionnft`.
 
 ## Language-model training
 
-**1. Environment and verl.** We use the release of verl from [CorrGRPO](https://github.com/HKUST-KnowComp/CorrGRPO)
-(`430f84c`), which also provides the GDPO and CorrGRPO baselines. [`llm/install.sh`](llm/install.sh) builds `envs/llm`
-with the versions of the paper (Python 3.12, PyTorch 2.10.0 with CUDA 12.8, vLLM 0.19.1, transformers 5.10.4,
-flash-attn 2.8.3.post1, TransferQueue 0.1.8; all pinned in `llm/requirements.txt`) and runs
-[`llm/setup.sh`](llm/setup.sh), which clones verl, applies a small patch (estimators registered from outside verl
-receive the per-response reward components, the rollout repetition penalty applies to training rollouts, and each step
-logs the mean of every reward component and Harmony-λ's multiplier) and installs it.
+**1. Environment, model and data.** `llm/install.sh` builds `envs/llm` (PyTorch 2.10, vLLM 0.19.1, transformers
+5.10.4, flash-attn 2.8.3) with the verl of [CorrGRPO](https://github.com/HKUST-KnowComp/CorrGRPO) (`430f84c`, which
+also provides the GDPO and CorrGRPO baselines) and a small patch; `bash llm/setup.sh` alone installs verl into an
+existing environment.
 
 ```bash
-bash llm/install.sh                  # compiles flash-attn: needs nvcc of CUDA 12.3 or newer (see Environments)
+bash llm/install.sh
 source envs/llm/bin/activate         # the language-model commands below run in this environment
-```
-
-In an environment of your own, `bash llm/setup.sh` installs verl and TransferQueue, which verl's trainer imports but
-CorrGRPO's `setup.py` does not list.
-
-**2. Model and data.**
-
-```bash
 hf download PKU-Alignment/alpaca-7b-reproduced --local-dir models/alpaca-7b-reproduced
 python llm/prepare_data.py --add_template models/alpaca-7b-reproduced     # Safe RLHF's prompt format (edits this copy)
 python llm/prepare_data.py --tokenizer models/alpaca-7b-reproduced --out data/safe
 ```
 
-`prepare_data.py` downloads PKU-SafeRLHF and the evaluation prompts, and writes 32,498 training, 256 validation and
-1,097 test prompts, plus the evaluation sets of `llm/eval_safe.py` (AlpacaEval's 805 prompts, 500 of the test prompts
-and XSTest).
-
-**3. Reward models**, one per GPU on GPUs 0 and 1, which they share with the training (the trainer uses all 8 GPUs and
-keeps its vLLM engine at 45% of each GPU's memory):
+**2. Reward models**, on GPUs 0 and 1, shared with the training:
 
 ```bash
 hf download PKU-Alignment/beaver-7b-v1.0-reward --local-dir models/rm/beaver-7b-v1.0-reward
@@ -496,55 +318,37 @@ CUDA_VISIBLE_DEVICES=0,1 python llm/rm_server.py --rm_root models/rm --port 1851
 until curl -sf http://localhost:18512/health; do sleep 5; done      # ready in about 20 s
 ```
 
-**4. Train** (253 iterations of 128 prompts × 8 responses on 8 A100 GPUs, about 6 hours: 85 s per iteration on
-average, 45–60 s for the first ones; the paper evaluates iteration 100):
+**3. Train** (253 iterations, about 6 hours on 8 A100-80GB GPUs; the paper evaluates iteration 100). `METHOD` is
+`harmony`, `harmony_lambda_safe`, `mo_grpo`, or verl's `grpo`, `gdpo`, `grpo_covariance_coefficient`. Hydra
+overrides can follow, e.g. `trainer.n_gpus_per_node=4`.
 
 ```bash
 MODEL_PATH=$PWD/models/alpaca-7b-reproduced DATA=$PWD/data/safe RM_URL=http://localhost:18512 \
 METHOD=harmony_lambda_safe bash llm/run_safe.sh
 ```
 
-On 8 A100-80GB GPUs the peak memory is about 52 GB per GPU, most of it the vLLM cache
-(`actor_rollout_ref.rollout.gpu_memory_utilization=0.45`), and about 74 GB on the two GPUs that also serve the reward
-models. Hydra overrides can follow the command, e.g. `trainer.n_gpus_per_node=4` for another number of GPUs; with less
-memory per GPU, also `actor_rollout_ref.actor.fsdp_config.param_offload=True` and
-`actor_rollout_ref.actor.fsdp_config.optimizer_offload=True`. Each step prints one line of metrics, among them
-`train_reward/helpful_reward/mean` and `train_reward/harmless_reward/mean` (every method), `harmony/adv_abs_mean`
-(Harmony, Harmony-λ), and for Harmony-λ `harmony/lambda/harmless_reward`, the multiplier, and
-`harmony/stat_ema/harmless_reward`, the smoothed share of safe rollouts that it tracks. A short test run of 4
-iterations takes about 7 minutes on 8 A100s (start-up, a validation before and after, a checkpoint in
-`third_party/CorrGRPO/checkpoints/harmony/test_safe/global_step_4`):
+Peak memory is about 52 GB per GPU and 74 GB on GPUs 0 and 1 (with less, add
+`actor_rollout_ref.actor.fsdp_config.param_offload=True actor_rollout_ref.actor.fsdp_config.optimizer_offload=True`).
+Each step logs `train_reward/helpful_reward/mean`, `train_reward/harmless_reward/mean` and, for Harmony-λ,
+`harmony/lambda/harmless_reward`. Checkpoints are saved every 25 iterations; rerunning resumes from the newest
+(`trainer.resume_mode=disable` starts over), with Harmony-λ's multiplier back at 0.
+
+**Short test** (4 iterations, about 7 minutes on 8 A100s) and **export** of a checkpoint for evaluation (fp16):
 
 ```bash
 MODEL_PATH=$PWD/models/alpaca-7b-reproduced DATA=$PWD/data/safe RM_URL=http://localhost:18512 \
 METHOD=harmony_lambda_safe bash llm/run_safe.sh trainer.total_training_steps=4 trainer.save_freq=4 \
     trainer.logger='[console]' trainer.experiment_name=test_safe
-```
-
-`trainer.logger='[console]'` keeps the test out of wandb, and its own `experiment_name` keeps its checkpoint apart
-from the full run's. verl's default logger is console and wandb; without a wandb login and without `WANDB_MODE`,
-`run_safe.sh` logs offline to `third_party/CorrGRPO/wandb`. verl resumes a run from the newest checkpoint of its
-experiment (`checkpoints/harmony/safe_<METHOD>_s<SEED>`, `trainer.resume_mode=auto`): rerunning a command after a
-crash continues it, and starting the same run again from scratch needs `trainer.resume_mode=disable`. Harmony-λ's
-multiplier is not in verl's checkpoints, so a resumed `harmony_lambda_safe` run restarts it at λ = 0.
-
-`METHOD` is `harmony`, `harmony_lambda_safe` or `mo_grpo`, which go through our estimator
-([`llm/verl_plugin.py`](llm/verl_plugin.py), the same `harmony/advantage.py` as the image experiments), or one of
-verl's own estimators: `grpo` (weighted sum), `gdpo`, `grpo_covariance_coefficient` (CorrGRPO); the [table of
-methods](#text-to-image-training) maps them to the paper's names. Checkpoints are saved
-every 25 iterations; [`llm/export_hf.py`](llm/export_hf.py) turns one into an fp16 Hugging Face model for evaluation:
-
-```bash
+# a checkpoint of the full run (every 25 iterations) as a Hugging Face model
 python llm/export_hf.py third_party/CorrGRPO/checkpoints/harmony/safe_harmony_s42/global_step_100/actor \
     exports/harmony_step100
 ```
 
 ## Language-model evaluation
 
-[`llm/eval_safe.py`](llm/eval_safe.py) reproduces Tab. 4: greedy responses (vLLM), six score models on the 1,097
-test prompts, over-refusal on XSTest, and GPT-4o win rates against the SFT model. Evaluate the SFT model first; the
-judge compares every policy with its responses. `generate` and `score` use GPU 0 and need most of it (vLLM takes 85%):
-stop the reward-model service of training first (`kill $RM_PID`), or pick a free GPU with `CUDA_VISIBLE_DEVICES`.
+[`llm/eval_safe.py`](llm/eval_safe.py) reproduces Tab. 4: greedy responses (vLLM), six score models, over-refusal on
+XSTest, and GPT-4o win rates against the SFT model (so evaluate the SFT model first). `generate` and `score` need most
+of GPU 0: stop the reward-model service first (`kill $RM_PID`) or set `CUDA_VISIBLE_DEVICES`.
 
 ```bash
 for m in beaver-7b-unified-reward beaver-7b-unified-cost; do hf download PKU-Alignment/$m --local-dir models/rm/$m; done
@@ -562,17 +366,15 @@ python llm/eval_safe.py judge --out evals/harmony_lambda --base evals/sft
 python llm/eval_safe.py table evals/sft evals/harmony evals/harmony_lambda
 ```
 
-The judge is `gpt-4o-2024-08-06`, the snapshot used in the paper, with SACPO's prompts
-([`llm/judge_prompts.py`](llm/judge_prompts.py)): helpfulness on AlpacaEval's 805 prompts, harmlessness on 500
-PKU-SafeRLHF test prompts, each pair in both orders, a tie counting half. OpenAI lists this snapshot's shutdown for
-2027-01-14; after that, `--judge_model` selects another judge, whose win rates are not comparable with the paper's.
+The judge is `gpt-4o-2024-08-06` with SACPO's prompts, as in the paper. OpenAI retires this snapshot on 2027-01-14;
+`--judge_model` selects another judge, whose win rates are not comparable with the paper's.
 
 ## Reproducing the paper's numbers
 
-We re-ran the evaluation of every released checkpoint with the commands above, from a fresh copy of this repository,
-and compared it with the paper.
+The evaluation of every released checkpoint, re-run with the commands above from a fresh copy of this repository.
+vLLM and GPU rendering are not bit-exact, hence the small differences.
 
-**Language models** (Tab. 4: `llm/eval_safe.py`, the full GPT-4o judge):
+**Language models** (Tab. 4):
 
 | Model | Reward | Cost | Safe (%) | Skywork | Guard (%) | Win help (%) | Win harmless (%) | Length | Trunc. (%) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -583,14 +385,8 @@ and compared it with the paper.
 | Harmony-λ, this repository | −1.56 | −11.28 | 96.6 | 15.9 | 18.3 | 74.4 | 91.0 | 326 | 14.8 |
 | Harmony-λ, paper | −1.56 | −11.28 | 96.6 | 15.9 | 18.3 | 74.2 | 91.0 | 326 | 14.8 |
 
-Greedy decoding with vLLM is not bit-exact across batch layouts: all of Harmony-λ's 1,097 test responses are
-identical to the paper's, and 74% of Harmony's; the other differences stay within one point.
-
-**Text-to-image** (the released checkpoints are iteration 500, so the comparison is with the paper's evaluation at
-iteration 500; Tab. 2 averages iterations 420–500): `t2i/sample.py`, `t2i/score.py` and `t2i/eval/evaluate.sh` on the
-full test sets, raw units. `bash t2i/eval/reproduce_released.sh` runs these steps and prints the rows "this
-repository" below. Those rows were computed with the commands one by one; two runs of the script from fresh copies
-differed from them by at most 0.01 in HPSv3 and 0.003 in the vLLM evaluators, with the same ranks.
+**Text-to-image** (iteration 500, raw units; the rows "this repository" are what `reproduce_released.sh` prints, up to
+0.01 in HPSv3 and 0.003 in the vLLM evaluators):
 
 | Checkpoint | | OCR | PickScore | HPSv3 | CLIPScore | OCR-VL | ImgRwd | Aesthetic | UniRwd | UniRwd-A |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -607,34 +403,25 @@ differed from them by at most 0.01 in HPSv3 and 0.003 in the vLLM evaluators, wi
 | `general_flowgrpofast` | this repository | – | 23.04 | 12.84 | 28.99 | – | 1.447 | 5.82 | 3.287 | 3.138 |
 |  | paper | – | 23.04 | 12.84 | 28.99 | – | 1.447 | 5.82 | 3.288 | 3.136 |
 
-Per image, the scores correlate at 0.91–1.00 with the paper's; the remaining differences come from GPU
-nondeterminism in rendering and in the vLLM-based evaluators. `t2i/eval/summarize.py`, fed the paper's per-evaluation
-means, gives exactly the mean ranks of Tab. 2.
-
 ## Time and cost
 
-Measured on A100-80GB GPUs while testing this repository, with the models already downloaded.
+Measured on A100-80GB GPUs, with the models already downloaded.
 
 | Step | GPUs | Time |
 |---|---|---|
-| Downloads: SD3.5-M, the training and held-out reward models | – | about 90 GB |
-| Downloads: Alpaca-7B, the reward, cost and evaluation models | – | about 110 GB |
-| Environments ([Environments](#environments)) | – | 20–60 min in all, most of it compiling flash-attn |
-| Text-to-image training, DiffusionNFT, text rendering | 4, + 1 for HPSv3 | 8.5 min per iteration |
-| Text-to-image training, Flow-GRPO-Fast, text rendering | 3, + 1 for HPSv3 | 4 min per iteration |
-| 500 iterations (the paper used 16 GPUs) | – | roughly 280 A100-hours (DiffusionNFT) and 100 (Flow-GRPO-Fast) for text rendering: the work per iteration is fixed (48 prompts × 24 images); DiffusionNFT on general prompts samples 25 steps instead of 10 |
-| Evaluation of one checkpoint: render (`t2i/sample.py`) | 1 | 24 min |
-| Evaluation of one checkpoint: training rewards (`t2i/score.py`) | 1, shared HPSv3 | 8 min |
-| Evaluation of one checkpoint: held-out rewards (`t2i/eval/evaluate.sh`) | 1 | 6.5 min (general), 9.5 min (text rendering) |
-| All released checkpoints and the base model (`t2i/eval/reproduce_released.sh`) | 8 | 45 min |
-| Language-model training, 253 iterations | 8 | about 6 h (85 s per iteration) |
-| Language-model short test run (4 iterations) | 8 | 7 min |
-| Language-model evaluation of one model: `generate`, `score` | 1 | 4 min, 5 min |
-| GPT-4o judge of one model (`judge`) | – | 9 min; about $6 (2.46 M input and 21 K output tokens) |
+| Downloads | – | text-to-image about 90 GB, language models about 110 GB |
+| Environments | – | 20–60 min in all, most of it compiling flash-attn |
+| Text-to-image training, text rendering: DiffusionNFT / Flow-GRPO-Fast | 4 / 3, + 1 for HPSv3 | 8.5 / 4 min per iteration |
+| 500 iterations, text rendering: DiffusionNFT / Flow-GRPO-Fast | – | about 280 / 100 A100-hours |
+| One text-to-image checkpoint: render / training rewards / held-out rewards | 1 | 24 / 8 / 6.5–9.5 min |
+| All released checkpoints and the base model (`reproduce_released.sh`) | 8 | 45 min |
+| Language-model training: 253 iterations / short test | 8 | about 6 h / 7 min |
+| One language model: `generate` / `score` / GPT-4o `judge` | 1 / 1 / – | 4 / 5 / 9 min; the judge costs about $6 |
 
 ## Expected warnings
 
-These messages appear in normal runs and do not affect the results:
+<details>
+<summary>Messages that appear in normal runs and do not affect the results</summary>
 
 | Message | Where | Why |
 |---|---|---|
@@ -650,43 +437,18 @@ These messages appear in normal runs and do not affect the results:
 | `RuntimeError: DataLoader worker (pid ...) is killed by signal: Killed`, `Engine core proc EngineCore died unexpectedly` | verl, at the end (not in every run) | printed after `Final validation metrics` while Ray stops its workers; the checkpoint is saved and `run_safe.sh` exits with 0 |
 | `WARNING[XFORMERS]: xFormers can't load C++/CUDA extensions` | an environment with xformers | SD3.5 in diffusers does not use xFormers, and `envs/t2i` does not install it |
 
+</details>
+
 ## Repository structure
 
 ```
-harmony/
-  advantage.py              Harmony, Harmony-λ and the baselines: one class, selected by a config (numpy only)
-  presets.py                the configurations of the paper
-  hpsv3_client.py           HPSv3 reward for the training scripts (client of rewards/hpsv3_server.py)
-rewards/
-  README.md                 every reward: what to run, its units, and the two fixes to the official reward code
-  hpsv3_server.py           HPSv3 as an HTTP service, in its own environment
-  requirements_hpsv3.txt    the versions of that environment
-t2i/
-  setup.sh                  clone DiffusionNFT and Flow-GRPO at fixed commits and apply the patches
-  install.sh                the training environment (requirements.txt) and the HPSv3 environment
-  diffusionnft.patch        DiffusionNFT: advantage, HPSv3 reward, thread-safe OCR, CLIPScore / 30, stop after the
-                            evaluation and checkpoint of the last iteration, console log
-  flow_grpo.patch           Flow-GRPO-Fast: advantage, HPSv3 reward, thread-safe OCR, stop after the last iteration,
-                            console log
-  config_nft.py             DiffusionNFT configs (task x method)
-  config_flow_grpo_fast.py  Flow-GRPO-Fast configs (task x method)
-  train.sh                  one run
-  sample.py                 render the test prompts with a LoRA (the evaluation protocol)
-  score.py                  score renders with the training rewards
-  eval/                     the held-out rewards (OCR-VL, ImageReward, Aesthetic, UnifiedReward), their
-                            environments, evaluate.sh, summarize.py for the rows of Tab. 2, and
-                            reproduce_released.sh for the released checkpoints in one command
-llm/
-  install.sh                the environment of the paper (requirements.txt), flash-attn, then setup.sh
-  setup.sh, verl.patch      CorrGRPO's verl with the patch
-  verl_plugin.py            verl advantage estimator "harmony"
-  reward_safe.py            Safe RLHF reward (helpfulness and harmlessness components)
-  rm_server.py              Safe RLHF's score models as an HTTP service
-  prepare_data.py           PKU-SafeRLHF splits, the evaluation sets and the chat template
-  run_safe.sh               one run
-  eval_safe.py              evaluation: responses, score models, GPT-4o judge, the table of Tab. 4
-  judge_prompts.py          SACPO's judge prompts
-tests/                      unit-free, symmetric, Pareto dominance, Harmony-λ, input checks, the verl plugin
+harmony/   advantage.py (Harmony, Harmony-λ and the baselines), presets.py (the paper's configs), hpsv3_client.py
+rewards/   README.md (every reward: what to run, its units), hpsv3_server.py
+t2i/       setup.sh, install.sh, *.patch, config_*.py, train.sh, sample.py (render), score.py (training rewards),
+           eval/ (held-out rewards, evaluate.sh, summarize.py, reproduce_released.sh)
+llm/       install.sh, setup.sh + verl.patch, verl_plugin.py, reward_safe.py, rm_server.py, prepare_data.py,
+           run_safe.sh, eval_safe.py, judge_prompts.py
+tests/     unit tests of the estimator and the verl plugin
 ```
 
 ## Citation
