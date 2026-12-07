@@ -117,11 +117,6 @@
     }).join('');
     s += `<a class="btn" href="#bibtex">${IC.bibtex}BibTeX</a>`;
     $('#buttons').innerHTML = s;
-    if (CFG.links && CFG.links.code) $('#repo-url').textContent = CFG.links.code.replace(/\/?$/, '') + '.git';
-    if (CFG.links && CFG.links.models) {
-      const m = CFG.links.models.match(/huggingface\.co\/([^/]+\/[^/?#]+)/);
-      if (m) $('#hf-repo').textContent = `"${m[1]}"`;
-    }
     const b = CFG.bibtex || {};
     const authors = 'Ma, Xu and Zhang, Yitian and Zhan, Xiaohang and Wang, Yilin and Liu, Ding and Zhou, Yuqian and Liu, Difan and Mei, Yiqun and Wang, Zihan and Xu, Songtao and Fu, Yun';
     const lines = [`@${b.arxiv ? 'article' : 'misc'}{${b.key || 'ma2026harmony'},`,

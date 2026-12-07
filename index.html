@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="claude:viewport-fit-sides" content="cover">
 <title>Harmony without Uniformity</title>
 <meta name="description" content="Harmony: a weight-free multi-reward advantage for group-based RL. Rank each reward in the group, multiply the percentiles, map the order to normal scores.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ma-xu.github.io/Harmony/">
+<meta property="og:title" content="Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning">
+<meta property="og:description" content="Harmony: a weight-free multi-reward advantage for group-based RL. Rank each reward in the group, multiply the percentiles, map the order to normal scores.">
+<meta property="og:image" content="https://ma-xu.github.io/Harmony/static/video/teaser.jpg">
+<meta property="og:image:width" content="864">
+<meta property="og:image:height" content="432">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning">
+<meta name="twitter:description" content="Harmony: a weight-free multi-reward advantage for group-based RL. Rank each reward in the group, multiply the percentiles, map the order to normal scores.">
+<meta name="twitter:image" content="https://ma-xu.github.io/Harmony/static/video/teaser.jpg">
 <meta name="color-scheme" content="light dark">
 
 <!-- ===================== PAGE CONFIG: edit this block only =====================
@@ -19,7 +29,7 @@ window.PAGE_CONFIG = {
     paper: "",      // PDF of the paper
     arxiv: "",      // https://arxiv.org/abs/ARXIV_ID
     code: "https://github.com/ma-xu/Harmony",
-    models: "https://huggingface.co/ma-xu/Harmony-SD3.5M"
+    models: "https://huggingface.co/collections/ma-xu/harmony-without-uniformity"
   },
   bibtex: { key: "ma2026harmony", year: "2026", arxiv: "" }
 };
@@ -459,7 +469,7 @@ window.PAGE_CONFIG = {
     <div class="codecol">
       <div>
         <div class="codewrap"><pre class="code" id="code1"><span class="c"># install</span>
-git clone <span id="repo-url">https://github.com/GITHUB_USER/Harmony.git</span> &amp;&amp; cd Harmony
+git clone <span id="repo-url">https://github.com/ma-xu/Harmony.git</span> &amp;&amp; cd Harmony
 pip install -e .</pre></div>
         <div class="codewrap" style="margin-top:12px"><pre class="code" id="code2"><span class="k">from</span> harmony <span class="k">import</span> MultiRewardAdvantage, PRESETS
 
@@ -483,7 +493,7 @@ adv, info = est(prompts, scores)   <span class="c"># info["lambda/ocr"]: the mul
 
 pipe = StableDiffusion3Pipeline.from_pretrained(
     <span class="s">"stabilityai/stable-diffusion-3.5-medium"</span>, torch_dtype=torch.float16)
-lora = snapshot_download(<span class="s" id="hf-repo">"HF_USER/Harmony-SD3.5M"</span>, allow_patterns=<span class="s">"ocr_diffusionnft/*"</span>)
+lora = snapshot_download(<span class="s" id="hf-repo">"ma-xu/Harmony-SD3.5M"</span>, allow_patterns=<span class="s">"ocr_diffusionnft/*"</span>)
 pipe.transformer = PeftModel.from_pretrained(pipe.transformer, f<span class="s">"{lora}/ocr_diffusionnft"</span>)
 pipe.to(<span class="s">"cuda"</span>)
 image = pipe(<span class="s">'A neon sign above a small diner that says "OPEN 24 HOURS"'</span>,
@@ -495,16 +505,16 @@ image = pipe(<span class="s">'A neon sign above a small diner that says "OPEN 24
     <div class="panel flat" style="margin-top:12px"><div class="scroll"><table class="t" id="ckpt-table">
       <thead><tr><th>Checkpoint</th><th>Prompts / task</th><th>Algorithm</th><th>Method</th></tr></thead>
       <tbody>
-        <tr><td><code>Harmony-SD3.5M/ocr_diffusionnft</code></td><td>text rendering</td><td>DiffusionNFT</td><td>Harmony</td></tr>
-        <tr><td><code>Harmony-SD3.5M/ocr_flowgrpofast</code></td><td>text rendering</td><td>Flow-GRPO-Fast</td><td>Harmony</td></tr>
-        <tr><td><code>Harmony-SD3.5M/general_diffusionnft</code></td><td>general</td><td>DiffusionNFT</td><td>Harmony (advantage × 0.35)</td></tr>
-        <tr><td><code>Harmony-SD3.5M/general_flowgrpofast</code></td><td>general</td><td>Flow-GRPO-Fast</td><td>Harmony</td></tr>
-        <tr><td><code>Harmony-SD3.5M/ocr_diffusionnft_lambda</code></td><td>text rendering</td><td>DiffusionNFT</td><td>Harmony-λ, mean OCR ≥ 0.92</td></tr>
-        <tr><td><code>Harmony-SD3.5M/ocr_flowgrpofast_lambda</code></td><td>text rendering</td><td>Flow-GRPO-Fast</td><td>Harmony-λ, mean OCR ≥ 0.92</td></tr>
-        <tr><td><code>Harmony-Alpaca-7B-SafeRLHF</code></td><td>Safe RLHF</td><td>GRPO (verl)</td><td>Harmony</td></tr>
-        <tr><td><code>Harmony-lambda-Alpaca-7B-SafeRLHF</code></td><td>Safe RLHF</td><td>GRPO (verl)</td><td>Harmony-λ, ≥ 90% safe rollouts</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-SD3.5M/tree/main/ocr_diffusionnft"><code>Harmony-SD3.5M/ocr_diffusionnft</code></a></td><td>text rendering</td><td>DiffusionNFT</td><td>Harmony</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-SD3.5M/tree/main/ocr_flowgrpofast"><code>Harmony-SD3.5M/ocr_flowgrpofast</code></a></td><td>text rendering</td><td>Flow-GRPO-Fast</td><td>Harmony</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-SD3.5M/tree/main/general_diffusionnft"><code>Harmony-SD3.5M/general_diffusionnft</code></a></td><td>general</td><td>DiffusionNFT</td><td>Harmony (advantage × 0.35)</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-SD3.5M/tree/main/general_flowgrpofast"><code>Harmony-SD3.5M/general_flowgrpofast</code></a></td><td>general</td><td>Flow-GRPO-Fast</td><td>Harmony</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-SD3.5M/tree/main/ocr_diffusionnft_lambda"><code>Harmony-SD3.5M/ocr_diffusionnft_lambda</code></a></td><td>text rendering</td><td>DiffusionNFT</td><td>Harmony-λ, mean OCR ≥ 0.92</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-SD3.5M/tree/main/ocr_flowgrpofast_lambda"><code>Harmony-SD3.5M/ocr_flowgrpofast_lambda</code></a></td><td>text rendering</td><td>Flow-GRPO-Fast</td><td>Harmony-λ, mean OCR ≥ 0.92</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-Alpaca-7B-SafeRLHF"><code>Harmony-Alpaca-7B-SafeRLHF</code></a></td><td>Safe RLHF</td><td>GRPO (verl)</td><td>Harmony</td></tr>
+        <tr><td><a href="https://huggingface.co/ma-xu/Harmony-lambda-Alpaca-7B-SafeRLHF"><code>Harmony-lambda-Alpaca-7B-SafeRLHF</code></a></td><td>Safe RLHF</td><td>GRPO (verl)</td><td>Harmony-λ, ≥ 90% safe rollouts</td></tr>
       </tbody></table></div></div>
-    <p class="tnote">SD3.5-M LoRA weights (rank 32) after 500 iterations (EMA), one per run of the main table; Alpaca-7B models after 100 iterations, seed 42. Links appear here when the checkpoints are public.</p>
+    <p class="tnote">SD3.5-M LoRA weights (rank 32) after 500 iterations (EMA), one per run of the main table; Alpaca-7B models after 100 iterations, seed 42. All checkpoints are also in one <a href="https://huggingface.co/collections/ma-xu/harmony-without-uniformity">Hugging Face collection</a>.</p>
   </div>
 </section>
 
