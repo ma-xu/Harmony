@@ -7,7 +7,7 @@
 </p>
 
 <div align="center">
-  <a href="https://arxiv.org/abs/ARXIV_ID"><img src="https://img.shields.io/badge/arXiv-ARXIV_ID-b31b1b?logo=arxiv&logoColor=white"></a> &nbsp;
+  <a href="https://arxiv.org/abs/2612.11922"><img src="https://img.shields.io/badge/arXiv-2612.11922-b31b1b?logo=arxiv&logoColor=white"></a> &nbsp;
   <a href="https://ma-xu.github.io/Harmony/"><img src="https://img.shields.io/badge/Project-Page-009E73"></a> &nbsp;
   <a href="https://huggingface.co/ma-xu/Harmony-SD3.5M"><img src="https://img.shields.io/badge/Model-SD3.5--M%20LoRA-blue?logo=huggingface"></a> &nbsp;
   <a href="https://huggingface.co/ma-xu/Harmony-lambda-Alpaca-7B-SafeRLHF"><img src="https://img.shields.io/badge/Model-Alpaca--7B%20Safe%20RLHF-blue?logo=huggingface"></a> &nbsp;
