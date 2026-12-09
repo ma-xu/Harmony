@@ -3,7 +3,7 @@
    llm_examples.json (tools/build_llm_examples.py), teaser.json (tools/make_videos.py). */
 {
   'use strict';
-  const CFG = window.PAGE_CONFIG || { links: {}, bibtex: {} };
+  const CFG = window.PAGE_CONFIG || { links: {}, bibtex: '' };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -103,28 +103,20 @@
   function setupConfig() {
     if (CFG.venue) { const v = $('#venue'); v.textContent = CFG.venue; v.hidden = false; }
     const IC = {
-      paper: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h7"/></svg>',
       arxiv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4l14 16M19 4L5 20"/></svg>',
       code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>',
       models: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
       bibtex: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h4v4H7zM13 7h4v4h-4M7 15h4M13 15h4"/></svg>'
     };
-    const B = [['paper', 'Paper'], ['arxiv', 'arXiv'], ['code', 'Code'], ['models', 'Models']];
+    const B = [['arxiv', 'arXiv'], ['code', 'Code'], ['models', 'Models']];
     let s = B.map(([k, n]) => {
       const u = (CFG.links || {})[k];
-      return u ? `<a class="btn${k === 'paper' ? ' primary' : ''}" href="${esc(u)}">${IC[k]}${n}</a>`
+      return u ? `<a class="btn${k === 'arxiv' ? ' primary' : ''}" href="${esc(u)}">${IC[k]}${n}</a>`
         : `<span class="btn soon" aria-disabled="true" title="${n}: coming soon">${IC[k]}${n}<span class="tag"><span class="long">coming </span>soon</span></span>`;
     }).join('');
     s += `<a class="btn" href="#bibtex">${IC.bibtex}BibTeX</a>`;
     $('#buttons').innerHTML = s;
-    const b = CFG.bibtex || {};
-    const authors = 'Ma, Xu and Zhang, Yitian and Zhan, Xiaohang and Wang, Yilin and Liu, Ding and Zhou, Yuqian and Liu, Difan and Mei, Yiqun and Wang, Zihan and Xu, Songtao and Fu, Yun';
-    const lines = [`@${b.arxiv ? 'article' : 'misc'}{${b.key || 'ma2026harmony'},`,
-      `  title   = {Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning},`,
-      `  author  = {${authors}},`];
-    if (b.arxiv) lines.push(`  journal = {arXiv preprint arXiv:${b.arxiv}},`);
-    lines.push(`  year    = {${b.year || '2026'}}`, '}');
-    $('#bib').textContent = lines.join('\n');
+    $('#bib').textContent = String(CFG.bibtex || '').trim();
     $('#bib-copy').addEventListener('click', async e => {
       const btn = e.currentTarget;
       try { await navigator.clipboard.writeText($('#bib').textContent); btn.textContent = 'Copied'; }

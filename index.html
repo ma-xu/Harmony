@@ -21,17 +21,24 @@
 <!-- ===================== PAGE CONFIG: edit this block only =====================
      venue:  text of the venue badge above the title, e.g. "CVPR 2027"; "" hides it.
      links:  URL of each button; "" shows the button as "coming soon".
-     bibtex: citation key, year, and arXiv id used in the BibTeX block.            -->
+     bibtex: the BibTeX entry, shown as written in the BibTeX block.               -->
 <script>
 window.PAGE_CONFIG = {
   venue: "",
   links: {
-    paper: "",      // PDF of the paper
-    arxiv: "",      // https://arxiv.org/abs/ARXIV_ID
+    arxiv: "https://arxiv.org/abs/2612.11922",
     code: "https://github.com/ma-xu/Harmony",
     models: "https://huggingface.co/collections/ma-xu/harmony-without-uniformity"
   },
-  bibtex: { key: "ma2026harmony", year: "2026", arxiv: "" }
+  bibtex: `@misc{ma2026harmony,
+      title={Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning},
+      author={Xu Ma and Yitian Zhang and Xiaohang Zhan and Yilin Wang and Ding Liu and Yuqian Zhou and Difan Liu and Yiqun Mei and Zihan Wang and Songtao Xu and Yun Fu},
+      year={2026},
+      eprint={2612.11922},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.11922},
+}`
 };
 </script>
 <!-- ============================================================================ -->
