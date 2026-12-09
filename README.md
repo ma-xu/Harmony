@@ -454,11 +454,14 @@ tests/     unit tests of the estimator and the verl plugin
 ## Citation
 
 ```bibtex
-@article{ma2026harmony,
-  title   = {Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning},
-  author  = {Ma, Xu and Zhang, Yitian and Zhan, Xiaohang and Wang, Yilin and Liu, Ding and Zhou, Yuqian and
-             Liu, Difan and Mei, Yiqun and Wang, Zihan and Xu, Songtao and Fu, Yun},
-  year    = {2026}
+@misc{ma2026harmony,
+      title={Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning},
+      author={Xu Ma and Yitian Zhang and Xiaohang Zhan and Yilin Wang and Ding Liu and Yuqian Zhou and Difan Liu and Yiqun Mei and Zihan Wang and Songtao Xu and Yun Fu},
+      year={2026},
+      eprint={2612.11922},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.11922},
 }
 ```
 
